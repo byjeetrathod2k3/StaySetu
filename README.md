@@ -31,13 +31,10 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-### Local Dev Demo Accounts (Non-Production)
-Password for all local dev accounts: `PgMitra@2026!`
-- **Admin:** `admin@pgmitra.local`
-- **Owner:** `owner@pgmitra.local`
-- **Seeker:** `seeker@pgmitra.local`
+### Local Dev & Seeding (Non-Production)
+Set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` (12+ chars) in `.env.local` before running `npm run db:seed`, or register a new seeker/owner account directly at `/register`.
 
-> **Production Note:** Do not seed demo listings or demo accounts into production. Set `DATABASE_URL` to your PostgreSQL / Supabase / Neon instance and run `supabase/migrations/001_initial_schema.sql`.
+> **Production Note:** Do not seed demo listings or demo accounts into production. Set `DATABASE_URL` to your PostgreSQL / Supabase / Neon instance, set a strong 32+ char `AUTH_SESSION_SECRET`, and run `supabase/migrations/001_initial_schema.sql`.
 
 ---
 

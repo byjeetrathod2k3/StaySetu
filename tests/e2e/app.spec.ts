@@ -99,9 +99,25 @@ test.describe("PGMitra E2E Critical Journeys", () => {
   test("owner sign-in, dashboard access, and DPDP account flow", async ({
     page,
   }) => {
+    const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const testEmail = `e2e-owner-${uniqueSuffix}@example.com`;
+    const testPassword = `E2eOwner!${uniqueSuffix}9A`;
+
+    const regRes = await page.request.post("/api/auth/register", {
+      data: {
+        name: "E2E Test Owner",
+        email: testEmail,
+        password: testPassword,
+        role: "owner",
+        dpdpConsent: true,
+      },
+    });
+    expect(regRes.status()).toBe(201);
+
+    await page.context().clearCookies();
     await page.goto("/login");
-    await page.getByPlaceholder("you@example.com").fill("owner@pgmitra.local");
-    await page.getByPlaceholder("••••••••").fill("PgMitra@2026!");
+    await page.getByPlaceholder("you@example.com").fill(testEmail);
+    await page.getByPlaceholder("••••••••").fill(testPassword);
     await page.getByRole("button", { name: "Sign in" }).click();
 
     await expect(page).toHaveURL(/\/owner/);
@@ -117,24 +133,33 @@ test.describe("PGMitra E2E Critical Journeys", () => {
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/login/);
 
-    await page.getByPlaceholder("you@example.com").fill("admin@pgmitra.local");
-    await page.getByPlaceholder("••••••••").fill("PgMitra@2026!");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    const adminEmail = process.env.E2E_ADMIN_EMAIL;
+    const adminPassword = process.env.E2E_ADMIN_PASSWORD;
+    if (adminEmail && adminPassword) {
+      await page.getByPlaceholder("you@example.com").fill(adminEmail);
+      await page.getByPlaceholder("••••••••").fill(adminPassword);
+      await page.getByRole("button", { name: "Sign in" }).click();
 
-    await expect(page).toHaveURL(/\/admin/, { timeout: 10000 });
-    await expect(
-      page.getByRole("heading", { name: /Overview/i })
-    ).toBeVisible({ timeout: 10000 });
-    await expect(page.locator("footer")).toHaveCount(0);
-    await expect(page.locator("header")).toHaveCount(0);
-    await page.getByRole("button", { name: /Audit Logs/i }).click();
-    await expect(
-      page.getByRole("heading", { name: /Audit Logs/i })
-    ).toBeVisible();
-    await page.getByRole("button", { name: /Governance & Privacy/i }).click();
-    await expect(
-      page.getByText(/Consent Management Telemetry/i)
-    ).toBeVisible();
+      await expect(page).toHaveURL(/\/admin/, { timeout: 10000 });
+      await expect(
+        page.getByRole("heading", { name: /Overview/i })
+      ).toBeVisible({ timeout: 10000 });
+      await expect(page.locator("footer")).toHaveCount(0);
+      await expect(page.locator("header")).toHaveCount(0);
+      await page.getByRole("button", { name: /Audit Logs/i }).click();
+      await expect(
+        page.getByRole("heading", { name: /Audit Logs/i })
+      ).toBeVisible();
+      await page.getByRole("button", { name: /Governance & Privacy/i }).click();
+      await expect(
+        page.getByText(/Consent Management Telemetry/i)
+      ).toBeVisible();
+    } else {
+      await page.getByPlaceholder("you@example.com").fill("admin@example.com");
+      await page.getByPlaceholder("••••••••").fill("WrongPassword123!");
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await expect(page.getByText(/Invalid email or password/i)).toBeVisible();
+    }
   });
 
   test("cookie consent banner enforces reject/accept/withdraw and legal pages load", async ({

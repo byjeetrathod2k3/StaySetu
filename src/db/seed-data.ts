@@ -1,6 +1,6 @@
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
-import { hashPassword } from "../lib/crypto";
+import { generateToken, hashPassword } from "../lib/crypto";
 
 export async function seedDatabase(
   db: PostgresJsDatabase<typeof schema>
@@ -685,17 +685,25 @@ export async function seedDatabase(
     .onConflictDoNothing();
 
   // 6. Users (use SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD in production)
-  const isProdDb = Boolean(process.env.DATABASE_URL?.trim());
+  const isProd =
+    process.env.NODE_ENV === "production" ||
+    Boolean(process.env.DATABASE_URL?.trim());
+  const includeDemoData =
+    !isProd &&
+    (process.env.NODE_ENV === "test" || process.env.SEED_DEMO_DATA === "true");
+
   const adminEmail =
     process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase() || "admin@pgmitra.local";
   const seedAdminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
-  if (isProdDb && (!seedAdminPassword || seedAdminPassword.length < 12)) {
+  if (isProd && (!seedAdminPassword || seedAdminPassword.length < 12)) {
     throw new Error(
-      "SEED_ADMIN_PASSWORD (12+ chars) is required when seeding a production DATABASE_URL."
+      "SEED_ADMIN_PASSWORD (12+ chars) is required when seeding a production environment."
     );
   }
-  const adminPasswordHash = hashPassword(seedAdminPassword || "PgMitra@2026!");
-  const devPasswordHash = hashPassword("PgMitra@2026!");
+  const adminPasswordHash = hashPassword(
+    seedAdminPassword || generateToken(24)
+  );
+
   await db
     .insert(schema.users)
     .values([
@@ -708,88 +716,97 @@ export async function seedDatabase(
         occupation: "Platform Moderator",
         dpdpConsentAt: new Date(),
       },
-      {
-        id: "usr_owner_1",
-        email: "owner@pgmitra.local",
-        passwordHash: devPasswordHash,
-        name: "Meera Shah",
-        phone: "+91-98250-00001",
-        role: "owner",
-        occupation: "Property Owner",
-        dpdpConsentAt: new Date(),
-      },
-      {
-        id: "usr_owner_2",
-        email: "kiran.hostel@pgmitra.local",
-        passwordHash: devPasswordHash,
-        name: "Kiran Desai",
-        phone: "+91-98250-00002",
-        role: "owner",
-        occupation: "Hostel Operator",
-        dpdpConsentAt: new Date(),
-      },
-      {
-        id: "usr_seeker_1",
-        email: "seeker@pgmitra.local",
-        passwordHash: devPasswordHash,
-        name: "Rohan Mehta",
-        role: "seeker",
-        occupation: "Software Engineer",
-        bio: "Working near Prahlad Nagar, looking for a clean, quiet room.",
-        dpdpConsentAt: new Date(),
-      },
-      {
-        id: "usr_seeker_2",
-        email: "ananya.student@pgmitra.local",
-        passwordHash: devPasswordHash,
-        name: "Ananya Joshi",
-        role: "seeker",
-        occupation: "CEPT Architecture Student",
-        dpdpConsentAt: new Date(),
-      },
-      {
-        id: "usr_seeker_3",
-        email: "devansh.btech@pgmitra.local",
-        passwordHash: devPasswordHash,
-        name: "Devansh Parmar",
-        role: "seeker",
-        occupation: "B.Tech Student (GTU)",
-        dpdpConsentAt: new Date(),
-      },
     ])
     .onConflictDoNothing();
 
-  await db
-    .insert(schema.ownerProfiles)
-    .values([
-      {
-        id: "op_1",
-        userId: "usr_owner_1",
-        businessName: "Navrang Residency (Demo)",
-        ownerType: "individual",
-        citySlug: "ahmedabad",
-        contactPhone: "+91-98250-00001",
-        whatsappNumber: "919825000001",
-        contactConsent: true,
-        verificationStatus: "verified",
-        verifiedAt: new Date(),
-      },
-      {
-        id: "op_2",
-        userId: "usr_owner_2",
-        businessName: "WestEnd Co-Living (Demo)",
-        ownerType: "operator",
-        citySlug: "ahmedabad",
-        contactPhone: "+91-98250-00002",
-        whatsappNumber: "919825000002",
-        contactConsent: false,
-        verificationStatus: "pending",
-      },
-    ])
-    .onConflictDoNothing();
+  if (includeDemoData) {
+    const demoPassword =
+      process.env.SEED_DEMO_PASSWORD?.trim() || generateToken(24);
+    const devPasswordHash = hashPassword(demoPassword);
 
-  const includeDemoData =
-    process.env.NODE_ENV === "test" || process.env.SEED_DEMO_DATA === "true";
+    await db
+      .insert(schema.users)
+      .values([
+        {
+          id: "usr_owner_1",
+          email: "owner@pgmitra.local",
+          passwordHash: devPasswordHash,
+          name: "Meera Shah",
+          phone: "+91-98250-00001",
+          role: "owner",
+          occupation: "Property Owner",
+          dpdpConsentAt: new Date(),
+        },
+        {
+          id: "usr_owner_2",
+          email: "kiran.hostel@pgmitra.local",
+          passwordHash: devPasswordHash,
+          name: "Kiran Desai",
+          phone: "+91-98250-00002",
+          role: "owner",
+          occupation: "Hostel Operator",
+          dpdpConsentAt: new Date(),
+        },
+        {
+          id: "usr_seeker_1",
+          email: "seeker@pgmitra.local",
+          passwordHash: devPasswordHash,
+          name: "Rohan Mehta",
+          role: "seeker",
+          occupation: "Software Engineer",
+          bio: "Working near Prahlad Nagar, looking for a clean, quiet room.",
+          dpdpConsentAt: new Date(),
+        },
+        {
+          id: "usr_seeker_2",
+          email: "ananya.student@pgmitra.local",
+          passwordHash: devPasswordHash,
+          name: "Ananya Joshi",
+          role: "seeker",
+          occupation: "CEPT Architecture Student",
+          dpdpConsentAt: new Date(),
+        },
+        {
+          id: "usr_seeker_3",
+          email: "devansh.btech@pgmitra.local",
+          passwordHash: devPasswordHash,
+          name: "Devansh Parmar",
+          role: "seeker",
+          occupation: "B.Tech Student (GTU)",
+          dpdpConsentAt: new Date(),
+        },
+      ])
+      .onConflictDoNothing();
+
+    await db
+      .insert(schema.ownerProfiles)
+      .values([
+        {
+          id: "op_1",
+          userId: "usr_owner_1",
+          businessName: "Navrang Residency (Demo)",
+          ownerType: "individual",
+          citySlug: "ahmedabad",
+          contactPhone: "+91-98250-00001",
+          whatsappNumber: "919825000001",
+          contactConsent: true,
+          verificationStatus: "verified",
+          verifiedAt: new Date(),
+        },
+        {
+          id: "op_2",
+          userId: "usr_owner_2",
+          businessName: "WestEnd Co-Living (Demo)",
+          ownerType: "operator",
+          citySlug: "ahmedabad",
+          contactPhone: "+91-98250-00002",
+          whatsappNumber: "919825000002",
+          contactConsent: false,
+          verificationStatus: "pending",
+        },
+      ])
+      .onConflictDoNothing();
+  }
 
   // 7. Demo Properties (Test/Sandbox environments only — never in production)
   if (includeDemoData) {

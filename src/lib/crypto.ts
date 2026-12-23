@@ -1,20 +1,41 @@
 import crypto from "node:crypto";
 
-const DEV_FALLBACK_SECRET =
-  "pgmitra-local-dev-secret-change-in-production-32chars";
+const KNOWN_INSECURE_SECRETS = new Set([
+  "pgmitra-local-dev-secret-change-in-production-32chars",
+  "dev-only-change-this-in-production-32chars-min",
+  "change-me",
+]);
+
+const globalForCrypto = globalThis as unknown as {
+  __staysetuEphemeralSecret?: string;
+};
 
 function getSessionSecret(): string {
   const secret = process.env.AUTH_SESSION_SECRET?.trim();
-  const isProdDb = Boolean(process.env.DATABASE_URL?.trim());
-  if (
-    isProdDb &&
-    (!secret || secret.length < 32 || secret === DEV_FALLBACK_SECRET)
-  ) {
-    throw new Error(
-      "AUTH_SESSION_SECRET must be set to a random 32+ character secret in production."
-    );
+  const isProd =
+    process.env.NODE_ENV === "production" ||
+    Boolean(process.env.DATABASE_URL?.trim());
+
+  if (isProd) {
+    if (!secret || secret.length < 32 || KNOWN_INSECURE_SECRETS.has(secret)) {
+      throw new Error(
+        "AUTH_SESSION_SECRET must be set to a random 32+ character secret in production."
+      );
+    }
+    return secret;
   }
-  return secret || DEV_FALLBACK_SECRET;
+
+  if (secret && secret.length >= 32 && !KNOWN_INSECURE_SECRETS.has(secret)) {
+    return secret;
+  }
+
+  // Non-production fallback: ephemeral CSPRNG secret per process (never hardcoded)
+  if (!globalForCrypto.__staysetuEphemeralSecret) {
+    globalForCrypto.__staysetuEphemeralSecret = crypto
+      .randomBytes(32)
+      .toString("hex");
+  }
+  return globalForCrypto.__staysetuEphemeralSecret;
 }
 
 export function validatePasswordStrength(password: string): {
