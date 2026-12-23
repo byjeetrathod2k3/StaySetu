@@ -14,12 +14,6 @@
       "enabled": true
     }
   },
-  "routes": [
-    {
-      "pattern": "staysetu.cypraon.com",
-      "custom_domain": true
-    }
-  ],
   "vars": {
     "NEXT_PUBLIC_SITE_URL": "https://staysetu.cypraon.com",
     "NEXT_PUBLIC_BRAND_NAME": "StaySetu",
