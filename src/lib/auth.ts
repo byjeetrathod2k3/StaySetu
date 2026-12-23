@@ -1,11 +1,21 @@
 import { cookies } from "next/headers";
-import { eq, and, gt } from "drizzle-orm";
+import { eq, and, gt, ne } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { generateToken, hashToken, newId } from "./crypto";
 
 export const SESSION_COOKIE_NAME = "staysetu_session";
 const LEGACY_SESSION_COOKIE_NAME = "pgmitra_session";
-const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days for standard users
+const ADMIN_SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours for admin accounts
+
+export function getClientIp(req: Request): string {
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return forwarded || "local";
+}
 
 export interface SessionUser {
   id: string;
@@ -18,11 +28,16 @@ export interface SessionUser {
   bio: string | null;
 }
 
-export async function createSession(userId: string): Promise<string> {
+export async function createSession(
+  userId: string,
+  role?: string
+): Promise<string> {
   const db = await getDb();
   const rawToken = generateToken(32);
   const tokenHash = hashToken(rawToken);
-  const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+  const isAdmin = role === "admin" || role === "super_admin";
+  const ttl = isAdmin ? ADMIN_SESSION_TTL_MS : SESSION_TTL_MS;
+  const expiresAt = new Date(Date.now() + ttl);
 
   await db.insert(schema.sessions).values({
     id: newId("sess"),
@@ -41,6 +56,26 @@ export async function createSession(userId: string): Promise<string> {
   });
 
   return rawToken;
+}
+
+export async function destroyOtherUserSessions(userId: string): Promise<void> {
+  const cookieStore = await cookies();
+  const rawToken =
+    cookieStore.get(SESSION_COOKIE_NAME)?.value ||
+    cookieStore.get(LEGACY_SESSION_COOKIE_NAME)?.value;
+  const db = await getDb();
+  if (rawToken) {
+    await db
+      .delete(schema.sessions)
+      .where(
+        and(
+          eq(schema.sessions.userId, userId),
+          ne(schema.sessions.tokenHash, hashToken(rawToken))
+        )
+      );
+  } else {
+    await db.delete(schema.sessions).where(eq(schema.sessions.userId, userId));
+  }
 }
 
 export async function destroySession(): Promise<void> {

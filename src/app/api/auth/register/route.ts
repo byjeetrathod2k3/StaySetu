@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { hashPassword, newId } from "@/lib/crypto";
-import { checkRateLimit, createSession } from "@/lib/auth";
+import { hashPassword, newId, validatePasswordStrength } from "@/lib/crypto";
+import { checkRateLimit, createSession, getClientIp } from "@/lib/auth";
 
 const registerSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -19,7 +19,7 @@ const registerSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for") || "local";
+  const ip = getClientIp(req);
   const rl = checkRateLimit(`register:${ip}`, 10, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
@@ -34,6 +34,14 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid registration input", issues: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const pwCheck = validatePasswordStrength(parsed.data.password);
+    if (!pwCheck.valid) {
+      return NextResponse.json(
+        { error: pwCheck.message },
         { status: 400 }
       );
     }

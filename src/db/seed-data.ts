@@ -684,16 +684,26 @@ export async function seedDatabase(
     ])
     .onConflictDoNothing();
 
-  // 6. Demo Users (clearly for local dev/testing)
+  // 6. Users (use SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD in production)
+  const isProdDb = Boolean(process.env.DATABASE_URL?.trim());
+  const adminEmail =
+    process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase() || "admin@pgmitra.local";
+  const seedAdminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+  if (isProdDb && (!seedAdminPassword || seedAdminPassword.length < 12)) {
+    throw new Error(
+      "SEED_ADMIN_PASSWORD (12+ chars) is required when seeding a production DATABASE_URL."
+    );
+  }
+  const adminPasswordHash = hashPassword(seedAdminPassword || "PgMitra@2026!");
   const devPasswordHash = hashPassword("PgMitra@2026!");
   await db
     .insert(schema.users)
     .values([
       {
         id: "usr_admin",
-        email: "admin@pgmitra.local",
-        passwordHash: devPasswordHash,
-        name: "Aarav Patel (Admin)",
+        email: adminEmail,
+        passwordHash: adminPasswordHash,
+        name: "StaySetu Admin",
         role: "admin",
         occupation: "Platform Moderator",
         dpdpConsentAt: new Date(),

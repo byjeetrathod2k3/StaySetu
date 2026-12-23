@@ -1,8 +1,41 @@
 import crypto from "node:crypto";
 
-const SESSION_SECRET =
-  process.env.AUTH_SESSION_SECRET ||
+const DEV_FALLBACK_SECRET =
   "pgmitra-local-dev-secret-change-in-production-32chars";
+
+function getSessionSecret(): string {
+  const secret = process.env.AUTH_SESSION_SECRET?.trim();
+  const isProdDb = Boolean(process.env.DATABASE_URL?.trim());
+  if (
+    isProdDb &&
+    (!secret || secret.length < 32 || secret === DEV_FALLBACK_SECRET)
+  ) {
+    throw new Error(
+      "AUTH_SESSION_SECRET must be set to a random 32+ character secret in production."
+    );
+  }
+  return secret || DEV_FALLBACK_SECRET;
+}
+
+export function validatePasswordStrength(password: string): {
+  valid: boolean;
+  message?: string;
+} {
+  if (password.length < 8 || password.length > 128) {
+    return {
+      valid: false,
+      message: "Password must be between 8 and 128 characters.",
+    };
+  }
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
+    return {
+      valid: false,
+      message:
+        "Password must include at least one uppercase letter, one lowercase letter, and one number.",
+    };
+  }
+  return { valid: true };
+}
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -22,7 +55,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 
 export function hashToken(token: string): string {
   return crypto
-    .createHmac("sha256", SESSION_SECRET)
+    .createHmac("sha256", getSessionSecret())
     .update(token)
     .digest("hex");
 }

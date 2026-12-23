@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
+import { hasPermission } from "@/lib/rbac";
 import { newId } from "@/lib/crypto";
 import { slugify } from "@/lib/utils";
 
 // Admin CSV Bulk Import with Source Attribution & Duplicate Prevention
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "admin") {
+  if (!user || !hasPermission(user.roles, "admin:imports")) {
     return NextResponse.json({ error: "Admin access required" }, { status: 403 });
   }
 

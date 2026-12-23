@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
-import { getCurrentUser } from "@/lib/auth";
-import { hashPassword, newId, verifyPassword } from "@/lib/crypto";
+import { getCurrentUser, destroyOtherUserSessions } from "@/lib/auth";
+import {
+  hashPassword,
+  newId,
+  validatePasswordStrength,
+  verifyPassword,
+} from "@/lib/crypto";
 
 export async function GET() {
   const session = await getCurrentUser();
@@ -51,6 +56,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const pwCheck = validatePasswordStrength(parsed.data.newPassword);
+  if (!pwCheck.valid) {
+    return NextResponse.json({ error: pwCheck.message }, { status: 400 });
+  }
+
   const db = await getDb();
   const rows = await db
     .select({ passwordHash: schema.users.passwordHash })
@@ -75,6 +85,8 @@ export async function POST(req: NextRequest) {
       updatedAt: new Date(),
     })
     .where(eq(schema.users.id, session.id));
+
+  await destroyOtherUserSessions(session.id);
 
   await db.insert(schema.notifications).values({
     id: newId("notif"),

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { verifyPassword, newId } from "@/lib/crypto";
-import { checkRateLimit, createSession } from "@/lib/auth";
+import { checkRateLimit, createSession, getClientIp } from "@/lib/auth";
 
 const loginSchema = z.object({
   email: z.string().trim().email().toLowerCase(),
@@ -11,12 +11,12 @@ const loginSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for") || "local";
-  const rl = checkRateLimit(`login:${ip}`, 40, 60_000);
-  if (!rl.allowed) {
+  const ip = getClientIp(req);
+  const rlIp = checkRateLimit(`login:ip:${ip}`, 15, 60_000);
+  if (!rlIp.allowed) {
     return NextResponse.json(
       { error: "Too many login attempts. Please wait a minute." },
-      { status: 429 }
+      { status: 429, headers: { "Retry-After": "60" } }
     );
   }
 
@@ -25,6 +25,18 @@ export async function POST(req: NextRequest) {
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid credentials" }, { status: 400 });
+    }
+
+    const rlEmail = checkRateLimit(
+      `login:email:${parsed.data.email}`,
+      8,
+      300_000
+    );
+    if (!rlEmail.allowed) {
+      return NextResponse.json(
+        { error: "Too many login attempts for this account. Please wait 5 minutes." },
+        { status: 429, headers: { "Retry-After": "300" } }
+      );
     }
 
     const db = await getDb();
@@ -43,13 +55,20 @@ export async function POST(req: NextRequest) {
 
     const user = rows[0];
     if (!verifyPassword(parsed.data.password, user.passwordHash)) {
+      await db.insert(schema.auditLogs).values({
+        id: newId("aud"),
+        actorId: user.id,
+        action: "user_login_failed",
+        entityType: "user",
+        entityId: user.id,
+      });
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
       );
     }
 
-    await createSession(user.id);
+    await createSession(user.id, user.role);
 
     await db.insert(schema.auditLogs).values({
       id: newId("aud"),

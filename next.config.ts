@@ -47,6 +47,13 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: "/(admin|owner|dashboard|api/admin|api/auth|api/user)(.*)",
+        headers: [
+          { key: "Cache-Control", value: "no-store, private, max-age=0" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
     ];
   },
   turbopack: {

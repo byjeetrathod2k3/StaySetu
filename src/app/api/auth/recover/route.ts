@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { checkRateLimit } from "@/lib/auth";
+import { checkRateLimit, getClientIp } from "@/lib/auth";
 import { newId } from "@/lib/crypto";
 
 const recoverSchema = z.object({
@@ -10,7 +10,7 @@ const recoverSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for") || "local";
+  const ip = getClientIp(req);
   const rl = checkRateLimit(`recover:${ip}`, 5, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
