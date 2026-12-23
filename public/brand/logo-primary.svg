@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 52" fill="none">
+  <rect x="2" y="4" width="44" height="44" rx="11" fill="#40243B"/>
+  <path d="M11 29C11 21.8 16.8 16.5 24 16.5C31.2 16.5 37 21.8 37 29" stroke="#DCE78A" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M17 29V36.5H31V29" stroke="#FFFAF1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="24" cy="24.5" r="3" fill="#AE432E"/>
+  <text x="58" y="30" fill="#40243B" font-family="system-ui, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.02em">StaySetu</text>
+  <text x="58" y="44" fill="#6A5864" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600">Find your space. Find your people.</text>
+</svg>

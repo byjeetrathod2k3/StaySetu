@@ -1,0 +1,134 @@
+import { cookies } from "next/headers";
+import { eq, and, gt } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { generateToken, hashToken, newId } from "./crypto";
+
+export const SESSION_COOKIE_NAME = "staysetu_session";
+const LEGACY_SESSION_COOKIE_NAME = "pgmitra_session";
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  name: string;
+  phone: string | null;
+  role: "seeker" | "owner" | "admin";
+  roles: string[];
+  occupation: string | null;
+  bio: string | null;
+}
+
+export async function createSession(userId: string): Promise<string> {
+  const db = await getDb();
+  const rawToken = generateToken(32);
+  const tokenHash = hashToken(rawToken);
+  const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+
+  await db.insert(schema.sessions).values({
+    id: newId("sess"),
+    userId,
+    tokenHash,
+    expiresAt,
+  });
+
+  const cookieStore = await cookies();
+  cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: expiresAt,
+  });
+
+  return rawToken;
+}
+
+export async function destroySession(): Promise<void> {
+  const cookieStore = await cookies();
+  const rawToken =
+    cookieStore.get(SESSION_COOKIE_NAME)?.value ||
+    cookieStore.get(LEGACY_SESSION_COOKIE_NAME)?.value;
+  if (rawToken) {
+    const db = await getDb();
+    await db
+      .delete(schema.sessions)
+      .where(eq(schema.sessions.tokenHash, hashToken(rawToken)));
+  }
+  cookieStore.delete(SESSION_COOKIE_NAME);
+  cookieStore.delete(LEGACY_SESSION_COOKIE_NAME);
+}
+
+export async function getCurrentUser(): Promise<SessionUser | null> {
+  try {
+    const cookieStore = await cookies();
+    const rawToken =
+      cookieStore.get(SESSION_COOKIE_NAME)?.value ||
+      cookieStore.get(LEGACY_SESSION_COOKIE_NAME)?.value;
+    if (!rawToken) return null;
+
+    const db = await getDb();
+    const rows = await db
+      .select({
+        id: schema.users.id,
+        email: schema.users.email,
+        name: schema.users.name,
+        phone: schema.users.phone,
+        role: schema.users.role,
+        occupation: schema.users.occupation,
+        bio: schema.users.bio,
+        isActive: schema.users.isActive,
+      })
+      .from(schema.sessions)
+      .innerJoin(schema.users, eq(schema.sessions.userId, schema.users.id))
+      .where(
+        and(
+          eq(schema.sessions.tokenHash, hashToken(rawToken)),
+          gt(schema.sessions.expiresAt, new Date())
+        )
+      )
+      .limit(1);
+
+    if (rows.length === 0 || !rows[0].isActive) return null;
+    const u = rows[0];
+    const extraRoles = await db
+      .select({ role: schema.userRoles.role })
+      .from(schema.userRoles)
+      .where(eq(schema.userRoles.userId, u.id));
+    const roles = Array.from(
+      new Set([u.role, ...extraRoles.map((r) => r.role)])
+    );
+    return {
+      id: u.id,
+      email: u.email,
+      name: u.name,
+      phone: u.phone,
+      role: u.role as SessionUser["role"],
+      roles,
+      occupation: u.occupation,
+      bio: u.bio,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Simple in-memory sliding window rate limiter
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+export function checkRateLimit(
+  key: string,
+  maxRequests = 20,
+  windowMs = 60_000
+): { allowed: boolean; remaining: number } {
+  const now = Date.now();
+  const bucket = rateBuckets.get(key);
+  if (!bucket || now > bucket.resetAt) {
+    rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, remaining: maxRequests - 1 };
+  }
+  if (bucket.count >= maxRequests) {
+    return { allowed: false, remaining: 0 };
+  }
+  bucket.count += 1;
+  return { allowed: true, remaining: maxRequests - bucket.count };
+}

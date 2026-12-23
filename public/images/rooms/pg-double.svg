@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" fill="none">
+  <rect width="800" height="520" fill="#F5F3EF"/>
+  <rect x="48" y="48" width="704" height="424" rx="16" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="2"/>
+  <rect x="92" y="100" width="270" height="140" rx="12" fill="#FFF7ED" stroke="#FED7AA" stroke-width="2"/>
+  <rect x="438" y="100" width="270" height="140" rx="12" fill="#F0FDF4" stroke="#99F6E4" stroke-width="2"/>
+  <rect x="92" y="280" width="270" height="120" rx="12" fill="#EDE9E3" stroke="#D6D3D1" stroke-width="2"/>
+  <rect x="112" y="264" width="100" height="28" rx="6" fill="#C2410C"/>
+  <rect x="438" y="280" width="270" height="120" rx="12" fill="#EDE9E3" stroke="#D6D3D1" stroke-width="2"/>
+  <rect x="458" y="264" width="100" height="28" rx="6" fill="#0F766E"/>
+  <text x="92" y="448" fill="#78716C" font-family="system-ui, sans-serif" font-size="18" font-weight="600">Twin Sharing Room · Dual Wardrobes · AC</text>
+</svg>

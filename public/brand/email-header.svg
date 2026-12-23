@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 96" fill="none">
+  <rect width="600" height="96" fill="#40243B"/>
+  <rect x="24" y="20" width="56" height="56" rx="14" fill="#DCE78A"/>
+  <path d="M36 52C36 42.5 43.2 35.5 52 35.5C60.8 35.5 68 42.5 68 52" stroke="#40243B" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M43 52V62H61V52" stroke="#40243B" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="52" cy="46" r="3.5" fill="#AE432E"/>
+  <text x="96" y="48" fill="#FFFAF1" font-family="system-ui, sans-serif" font-size="26" font-weight="800">StaySetu</text>
+  <text x="96" y="72" fill="#DCE78A" font-family="system-ui, sans-serif" font-size="14" font-weight="600">Find your space. Find your people. · Ahmedabad</text>
+</svg>

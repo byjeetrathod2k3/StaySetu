@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local database & test/build artifacts
+/.data/
+/test-results/
+/.open-next/
+/.wrangler/

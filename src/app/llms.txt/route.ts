@@ -1,0 +1,68 @@
+import { NextResponse } from "next/server";
+import { BRAND_CONFIG } from "@/config/brand";
+import { getAllLandmarks, getAllLocalities, getPublishedArticles } from "@/lib/queries";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const base = BRAND_CONFIG.siteUrl;
+  const [localities, landmarks, articles] = await Promise.all([
+    getAllLocalities(),
+    getAllLandmarks(),
+    getPublishedArticles(),
+  ]);
+
+  const popularLocalities = localities.filter((l) => l.isPopular).slice(0, 12);
+  const topLandmarks = landmarks.slice(0, 10);
+
+  const lines = [
+    `# ${BRAND_CONFIG.name}`,
+    `> ${BRAND_CONFIG.description}`,
+    "",
+    "## Core Sections",
+    `- [Ahmedabad PG & Hostel Directory](${base}/ahmedabad): Browse all Paying Guest accommodations, hostels, co-living spaces, and rooms in Ahmedabad.`,
+    `- [PGs in Ahmedabad](${base}/ahmedabad/pg): Direct-owner and operator PG listings with transparent per-bed rent and food policies.`,
+    `- [Boys PG in Ahmedabad](${base}/ahmedabad/boys-pg): Boys PG accommodations near universities and IT hubs.`,
+    `- [Girls PG in Ahmedabad](${base}/ahmedabad/girls-pg): Warden-supervised and verified Girls PG accommodations in Ahmedabad.`,
+    `- [Hostels in Ahmedabad](${base}/ahmedabad/hostels): Student and working-professional hostels.`,
+    `- [Co-Living Spaces in Ahmedabad](${base}/ahmedabad/coliving): Plug-and-play co-living spaces near SG Highway and Prahlad Nagar.`,
+    `- [Find Roommates](${base}/roommates): Compatibility-scored roommate and flatmate profiles in Ahmedabad.`,
+    `- [Cost of Living & Rent Tools](${base}/tools): Free Ahmedabad monthly living cost calculator and locality rent estimator.`,
+    `- [Interactive Map](${base}/map): Map view of PGs, hostels, and transit landmarks in Ahmedabad.`,
+    `- [List a Property Free](${base}/list-property): Zero-commission property listing portal for owners and hostel operators.`,
+    "",
+    "## Popular Ahmedabad Localities",
+    ...popularLocalities.map(
+      (l) => `- [${l.name} PGs](${base}/ahmedabad/pg/${l.slug}): ${l.description || `PGs and hostels in ${l.name}, Ahmedabad.`}`
+    ),
+    "",
+    "## Nearby Landmarks & Campuses",
+    ...topLandmarks.map(
+      (lm) => `- [PGs near ${lm.name}](${base}/ahmedabad/pg-near/${lm.slug}): Accommodations sorted by distance from ${lm.name}.`
+    ),
+    "",
+    "## Ahmedabad Living Guides",
+    ...articles.map(
+      (a) => `- [${a.title}](${base}/guides/${a.slug}): ${a.excerpt}`
+    ),
+    "",
+    "## Trust & Policies",
+    `- [About ${BRAND_CONFIG.name}](${base}/about): Mission, zero-brokerage model, and Ahmedabad focus.`,
+    `- [Verification Policy](${base}/verification-policy): How property and owner verification works.`,
+    `- [Safety Tips](${base}/safety): Renter and roommate safety checklist.`,
+    `- [Privacy Policy](${base}/privacy): DPDP Act aligned privacy notice.`,
+    `- [Terms of Service](${base}/terms): Platform terms and conditions.`,
+    "",
+    "## Contact",
+    `- Email: ${BRAND_CONFIG.contactEmail}`,
+    `- Grievance Officer: ${BRAND_CONFIG.grievanceEmail}`,
+  ];
+
+  return new NextResponse(lines.join("\n"), {
+    status: 200,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
+}

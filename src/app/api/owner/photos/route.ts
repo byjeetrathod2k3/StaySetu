@@ -1,0 +1,77 @@
+import fs from "fs/promises";
+import path from "path";
+import crypto from "crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+
+const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+
+function detectImageExtension(buf: Buffer): "jpg" | "png" | "webp" | null {
+  if (buf.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return "jpg";
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47
+  ) {
+    return "png";
+  }
+  // WebP: RIFF....WEBP
+  if (
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "webp";
+  }
+  return null;
+}
+
+export async function POST(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user || (user.role !== "owner" && user.role !== "admin")) {
+    return NextResponse.json({ error: "Owner access required" }, { status: 403 });
+  }
+
+  try {
+    const formData = await req.formData();
+    const file = formData.get("file");
+    if (!file || !(file instanceof File)) {
+      return NextResponse.json({ error: "Image file is required" }, { status: 400 });
+    }
+    if (file.size === 0 || file.size > MAX_BYTES) {
+      return NextResponse.json(
+        { error: "Image must be between 1 byte and 5 MB" },
+        { status: 400 }
+      );
+    }
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const ext = detectImageExtension(buffer);
+    if (!ext) {
+      return NextResponse.json(
+        { error: "Unsupported image format. Only valid JPEG, PNG, or WebP files are allowed." },
+        { status: 400 }
+      );
+    }
+
+    const uploadDir = path.join(process.cwd(), "public", "uploads", "properties");
+    await fs.mkdir(uploadDir, { recursive: true });
+
+    const filename = `${crypto.randomUUID()}.${ext}`;
+    const destPath = path.join(uploadDir, filename);
+    await fs.writeFile(destPath, buffer);
+
+    return NextResponse.json(
+      { ok: true, url: `/uploads/properties/${filename}` },
+      { status: 201 }
+    );
+  } catch (err) {
+    console.error("Photo upload error:", err);
+    return NextResponse.json({ error: "Upload failed" }, { status: 500 });
+  }
+}

@@ -1,0 +1,1340 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Activity,
+  BarChart3,
+  Building2,
+  Command,
+  ExternalLink,
+  FileText,
+  Flag,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  Users,
+  X,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { AdminGovernancePanel } from "@/components/admin/AdminGovernancePanel";
+import { PropertyPhotoManager } from "@/components/owner/PropertyPhotoManager";
+import { Button } from "@/components/ui/button";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { DataTable, type ColumnDef } from "@/components/ui/data-table";
+import { formatDateShort, formatINR } from "@/lib/utils";
+
+interface AdminProperty {
+  id: string;
+  title: string;
+  slug: string;
+  localityName: string;
+  propertyType: string;
+  genderPolicy: string;
+  pinCode: string;
+  minRent: number;
+  maxRent: number;
+  securityDeposit: number;
+  availableBeds: number;
+  totalBeds: number;
+  contactConsent: boolean;
+  contactPhone: string | null;
+  images: string[];
+  status: string;
+  verificationStatus: string;
+  isDemo: boolean;
+}
+
+interface AdminUser {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  isActive: boolean;
+  verificationStatus: string;
+  suspendedReason: string | null;
+}
+
+interface AdminReport {
+  id: string;
+  targetType: string;
+  targetId: string;
+  reason: string;
+  details: string;
+  status: string;
+}
+
+interface AdPlacement {
+  id: string;
+  slotKey: string;
+  label: string;
+  locationDescription: string;
+  adUnitId: string | null;
+  isEnabled: boolean;
+}
+
+interface AuditItem {
+  id: string;
+  actorId: string | null;
+  actorRole: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  reason: string | null;
+  result: string;
+  createdAt: string;
+}
+
+interface RedirectItem {
+  id: string;
+  sourcePath: string;
+  targetPath: string;
+  statusCode: number;
+  isActive: boolean;
+}
+
+type AdminSection =
+  | "overview"
+  | "properties"
+  | "users"
+  | "reports"
+  | "imports"
+  | "seo"
+  | "ads"
+  | "governance"
+  | "audit";
+
+export function AdminPortalClient({
+  initialProperties,
+  initialUsers,
+  initialReports,
+  initialPlacements,
+  initialAuditLogs,
+  initialRedirects,
+  initialGlobalAds,
+  initialPublisherId,
+  inquiriesCount,
+  analyticsCount,
+}: {
+  initialProperties: AdminProperty[];
+  initialUsers: AdminUser[];
+  initialReports: AdminReport[];
+  initialPlacements: AdPlacement[];
+  initialAuditLogs: AuditItem[];
+  initialRedirects: RedirectItem[];
+  initialGlobalAds: boolean;
+  initialPublisherId: string;
+  inquiriesCount: number;
+  analyticsCount: number;
+}) {
+  const router = useRouter();
+  const [section, setSection] = useState<AdminSection>("overview");
+  const [collapsed, setCollapsed] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState("");
+
+  const [properties, setProperties] = useState(initialProperties);
+  const [users, setUsers] = useState(initialUsers);
+  const [reports, setReports] = useState(initialReports);
+  const [placements, setPlacements] = useState(initialPlacements);
+  const [auditLogs] = useState(initialAuditLogs);
+  const [redirects, setRedirects] = useState(initialRedirects);
+  const [globalAds, setGlobalAds] = useState(initialGlobalAds);
+  const [publisherId, setPublisherId] = useState(initialPublisherId);
+  const [csvText, setCsvText] = useState(
+    "title,locality_slug,property_type,gender_policy,min_rent,pin_code,address_line\n"
+  );
+  const [importResult, setImportResult] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [editingProp, setEditingProp] = useState<AdminProperty | null>(null);
+  const [savingProp, setSavingProp] = useState(false);
+
+  // SEO & Content form states
+  const [sourcePath, setSourcePath] = useState("");
+  const [targetPath, setTargetPath] = useState("");
+  const [artTitle, setArtTitle] = useState("");
+  const [artExcerpt, setArtExcerpt] = useState("");
+  const [artContent, setArtContent] = useState("");
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((o) => !o);
+      } else if (e.key === "Escape") {
+        setCmdOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  async function moderateProperty(
+    propertyId: string,
+    status: string,
+    verificationStatus?: string
+  ) {
+    const res = await fetch("/api/admin/moderation", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "moderate_property",
+        propertyId,
+        status,
+        verificationStatus,
+      }),
+    });
+    if (res.ok) {
+      setProperties((prev) =>
+        prev.map((p) =>
+          p.id === propertyId
+            ? {
+                ...p,
+                status,
+                verificationStatus: verificationStatus || p.verificationStatus,
+              }
+            : p
+        )
+      );
+      setMsg(`Updated property ${propertyId} → ${status}`);
+    }
+  }
+
+  async function saveEditedProperty() {
+    if (!editingProp) return;
+    setSavingProp(true);
+    try {
+      const res = await fetch("/api/admin/moderation", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_property",
+          propertyId: editingProp.id,
+          title: editingProp.title,
+          minRent: Number(editingProp.minRent),
+          maxRent: Number(editingProp.maxRent),
+          securityDeposit: Number(editingProp.securityDeposit),
+          availableBeds: Number(editingProp.availableBeds),
+          totalBeds: Number(editingProp.totalBeds),
+          propertyType: editingProp.propertyType,
+          genderPolicy: editingProp.genderPolicy,
+          status: editingProp.status,
+          verificationStatus: editingProp.verificationStatus,
+          contactConsent: editingProp.contactConsent,
+          contactPhone: editingProp.contactPhone || "",
+          images: editingProp.images,
+        }),
+      });
+      if (res.ok) {
+        setProperties((prev) =>
+          prev.map((p) => (p.id === editingProp.id ? editingProp : p))
+        );
+        setMsg(`Saved changes to "${editingProp.title}" and synced live site.`);
+        setEditingProp(null);
+      }
+    } finally {
+      setSavingProp(false);
+    }
+  }
+
+  async function deleteProperty(prop: AdminProperty) {
+    if (!confirm(`Permanently delete "${prop.title}"? This cannot be undone.`)) {
+      return;
+    }
+    const res = await fetch("/api/admin/moderation", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "delete_property", propertyId: prop.id }),
+    });
+    if (res.ok) {
+      setProperties((prev) => prev.filter((p) => p.id !== prop.id));
+      setMsg(`Deleted "${prop.title}" from StaySetu.`);
+    }
+  }
+
+  async function toggleUserSuspension(u: AdminUser) {
+    if (u.isActive) {
+      const reason = prompt("Enter mandatory suspension reason (min 5 chars):");
+      if (!reason || reason.trim().length < 5) return;
+      const res = await fetch("/api/admin/moderation", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "suspend_user", userId: u.id, reason }),
+      });
+      if (res.ok) {
+        setUsers((prev) =>
+          prev.map((x) =>
+            x.id === u.id ? { ...x, isActive: false, suspendedReason: reason } : x
+          )
+        );
+        setMsg(`Suspended account ${u.email}`);
+      }
+    } else {
+      const res = await fetch("/api/admin/moderation", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "restore_user",
+          userId: u.id,
+          reason: "Restored by administrator",
+        }),
+      });
+      if (res.ok) {
+        setUsers((prev) =>
+          prev.map((x) =>
+            x.id === u.id ? { ...x, isActive: true, suspendedReason: null } : x
+          )
+        );
+        setMsg(`Restored account ${u.email}`);
+      }
+    }
+  }
+
+  async function resolveReport(reportId: string, status: string) {
+    const res = await fetch("/api/admin/moderation", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "resolve_report",
+        reportId,
+        status,
+        resolutionNotes: "Reviewed by admin",
+      }),
+    });
+    if (res.ok) {
+      setReports((prev) =>
+        prev.map((r) => (r.id === reportId ? { ...r, status } : r))
+      );
+    }
+  }
+
+  async function saveGlobalAds(enabled: boolean) {
+    const res = await fetch("/api/admin/moderation", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "toggle_ads_global",
+        enabled,
+        publisherId,
+      }),
+    });
+    if (res.ok) {
+      setGlobalAds(enabled);
+      setMsg(`Global AdSense ${enabled ? "ENABLED" : "DISABLED"}`);
+    }
+  }
+
+  async function toggleSlot(slotId: string, isEnabled: boolean) {
+    const res = await fetch("/api/admin/moderation", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "toggle_ad_slot",
+        slotId,
+        isEnabled,
+      }),
+    });
+    if (res.ok) {
+      setPlacements((prev) =>
+        prev.map((p) => (p.id === slotId ? { ...p, isEnabled } : p))
+      );
+    }
+  }
+
+  async function handleCsvImport(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/imports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        csvText,
+        sourceName: "Admin Authorized CSV Import",
+        license: "Owner Authorized",
+      }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setImportResult(
+        `Imported ${data.importedRows} rows (${data.skippedRows} skipped) into Pending Review.`
+      );
+    } else {
+      setImportResult(data.error || "Import failed");
+    }
+  }
+
+  async function handleCreateRedirect(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/moderation", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "create_redirect", sourcePath, targetPath }),
+    });
+    if (res.ok) {
+      setRedirects((prev) => [
+        {
+          id: `red_${Date.now()}`,
+          sourcePath,
+          targetPath,
+          statusCode: 301,
+          isActive: true,
+        },
+        ...prev,
+      ]);
+      setSourcePath("");
+      setTargetPath("");
+      setMsg("301 SEO Redirect added.");
+    }
+  }
+
+  async function handleCreateArticle(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/moderation", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "create_article",
+        title: artTitle,
+        excerpt: artExcerpt,
+        content: artContent,
+        category: "guide",
+        isPublished: true,
+      }),
+    });
+    if (res.ok) {
+      setArtTitle("");
+      setArtExcerpt("");
+      setArtContent("");
+      setMsg("Guide published to /guides.");
+    }
+  }
+
+  const navItems: { id: AdminSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: "overview", label: "Overview", icon: LayoutDashboard },
+    { id: "properties", label: "Properties & Moderation", icon: Building2 },
+    { id: "users", label: "Users & Roles", icon: Users },
+    { id: "reports", label: "Reports & Complaints", icon: Flag },
+    { id: "imports", label: "Data Imports", icon: Upload },
+    { id: "seo", label: "Content & SEO", icon: FileText },
+    { id: "ads", label: "Advertisements", icon: Megaphone },
+    { id: "governance", label: "Governance & Privacy", icon: ShieldCheck },
+    { id: "audit", label: "Audit Logs", icon: Activity },
+  ];
+
+  const propColumns: ColumnDef<AdminProperty>[] = [
+    {
+      key: "title",
+      header: "Property",
+      sortable: true,
+      sortValue: (r) => r.title,
+      csvValue: (r) => r.title,
+      render: (r) => (
+        <div className="min-w-[200px]">
+          <Link
+            href={`/property/${r.slug}`}
+            target="_blank"
+            className="inline-flex items-center gap-1 font-semibold text-[#40243B] hover:text-[#AE432E] hover:underline"
+          >
+            <span>{r.title}</span>
+            <ExternalLink className="h-3 w-3 shrink-0" />
+          </Link>
+          <div className="mt-0.5 text-[11px] text-[#6A5864]">
+            {r.localityName} · {r.propertyType.toUpperCase()} · {r.genderPolicy} ·{" "}
+            {r.pinCode} · {r.images.length} photo(s)
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "rent",
+      header: "Rent / Beds",
+      sortable: true,
+      sortValue: (r) => r.minRent,
+      csvValue: (r) => String(r.minRent),
+      render: (r) => (
+        <div>
+          <span className="font-mono text-xs font-semibold text-[#162B2B]">
+            {formatINR(r.minRent)}
+          </span>
+          <div className="text-[11px] text-[#6A5864]">
+            {r.availableBeds}/{r.totalBeds} beds
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      csvValue: (r) => r.status,
+      render: (r) => (
+        <Badge variant={r.status === "published" ? "verified" : "warning"}>
+          {r.status}
+        </Badge>
+      ),
+    },
+    {
+      key: "verification",
+      header: "Verification",
+      csvValue: (r) => r.verificationStatus,
+      render: (r) => (
+        <Badge variant={r.verificationStatus === "verified" ? "verified" : "outline"}>
+          {r.verificationStatus}
+        </Badge>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      render: (r) => (
+        <div className="flex flex-wrap gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setEditingProp(r)}
+          >
+            Edit &amp; Photos
+          </Button>
+          <Button
+            size="sm"
+            variant="verified"
+            onClick={() => moderateProperty(r.id, "published", "verified")}
+          >
+            Publish &amp; Verify
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => moderateProperty(r.id, "published")}
+          >
+            Publish
+          </Button>
+          <Button
+            size="sm"
+            variant="danger"
+            onClick={() => moderateProperty(r.id, "suspended")}
+          >
+            Suspend
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Delete property"
+            onClick={() => deleteProperty(r)}
+          >
+            <Trash2 className="h-3.5 w-3.5 text-[#AE432E]" />
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  const userColumns: ColumnDef<AdminUser>[] = [
+    {
+      key: "name",
+      header: "User",
+      sortable: true,
+      sortValue: (r) => r.name,
+      csvValue: (r) => `${r.name} <${r.email}>`,
+      render: (r) => (
+        <div>
+          <div className="font-semibold text-[#40243B]">{r.name}</div>
+          <div className="text-[11px] text-[#6A5864]">{r.email}</div>
+        </div>
+      ),
+    },
+    {
+      key: "role",
+      header: "Role",
+      csvValue: (r) => r.role,
+      render: (r) => <Badge variant="accent">{r.role}</Badge>,
+    },
+    {
+      key: "active",
+      header: "Account Status",
+      csvValue: (r) => (r.isActive ? "Active" : "Suspended"),
+      render: (r) => (
+        <Badge variant={r.isActive ? "verified" : "danger"}>
+          {r.isActive ? "Active" : "Suspended"}
+        </Badge>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      render: (r) => (
+        <Button
+          size="sm"
+          variant={r.isActive ? "danger" : "verified"}
+          onClick={() => toggleUserSuspension(r)}
+        >
+          {r.isActive ? "Suspend" : "Restore"}
+        </Button>
+      ),
+    },
+  ];
+
+  const auditColumns: ColumnDef<AuditItem>[] = [
+    {
+      key: "action",
+      header: "Action",
+      sortable: true,
+      sortValue: (r) => r.action,
+      csvValue: (r) => r.action,
+      render: (r) => <span className="font-mono font-semibold text-[#40243B]">{r.action}</span>,
+    },
+    {
+      key: "entity",
+      header: "Entity",
+      csvValue: (r) => `${r.entityType}:${r.entityId || ""}`,
+      render: (r) => (
+        <span>
+          {r.entityType} {r.entityId ? `(${r.entityId.slice(0, 10)})` : ""}
+        </span>
+      ),
+    },
+    {
+      key: "role",
+      header: "Actor Role",
+      csvValue: (r) => r.actorRole || "system",
+      render: (r) => <Badge variant="outline">{r.actorRole || "system"}</Badge>,
+    },
+    {
+      key: "reason",
+      header: "Reason",
+      csvValue: (r) => r.reason || "",
+      render: (r) => <span className="text-[#6A5864]">{r.reason || "—"}</span>,
+    },
+    {
+      key: "date",
+      header: "Timestamp",
+      sortable: true,
+      sortValue: (r) => r.createdAt,
+      csvValue: (r) => r.createdAt,
+      render: (r) => <span>{formatDateShort(r.createdAt)}</span>,
+    },
+  ];
+
+  async function handleAdminLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/login");
+    router.refresh();
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FFFAF1]">
+      {/* Dedicated Enterprise Admin Bar (No Public Header/Footer) */}
+      <div className="sticky top-0 z-30 border-b border-[#E7E0D7] bg-[#40243B] text-[#FFFAF1]">
+        <div className="flex h-14 w-full items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <img
+              src="/brand/logo-dark.png"
+              alt="StaySetu"
+              className="h-7 w-auto object-contain"
+            />
+            <span className="rounded bg-[#DCE78A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#40243B]">
+              Admin Console
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="accent"
+              onClick={() => setCmdOpen(true)}
+            >
+              <Command className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Quick Jump (Ctrl+K)</span>
+            </Button>
+            <Link
+              href="/"
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-white/20 px-2.5 text-xs font-medium text-[#FFFAF1] hover:bg-white/10"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Public Site</span>
+            </Link>
+            <button
+              type="button"
+              onClick={handleAdminLogout}
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-white/20 px-2.5 text-xs font-medium text-[#FFFAF1] hover:bg-[#AE432E] cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex min-h-[calc(100vh-3.5rem)] w-full flex-col lg:flex-row">
+        {/* Collapsible Enterprise Sidebar */}
+        <aside
+          className={`shrink-0 border-b border-[#E7E0D7] bg-white px-3 py-3 transition-all lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:overflow-y-auto lg:border-b-0 lg:border-r lg:py-4 ${
+            collapsed ? "lg:w-16" : "lg:w-64"
+          }`}
+        >
+          <div className="space-y-1">
+            <div className="hidden lg:flex items-center justify-between px-2 pb-2.5 border-b border-[#E7E0D7] mb-2">
+              {!collapsed && (
+                <span className="text-xs font-bold uppercase tracking-wider text-[#40243B]">
+                  StaySetu Admin
+                </span>
+              )}
+              <button
+                type="button"
+                aria-label="Toggle sidebar"
+                onClick={() => setCollapsed((c) => !c)}
+                className="rounded p-1 text-[#6A5864] hover:bg-[#FFFAF1] cursor-pointer"
+              >
+                {collapsed ? (
+                  <PanelLeftOpen className="h-4 w-4" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+
+            <div className="flex flex-row gap-1 overflow-x-auto lg:flex-col">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = section === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSection(item.id)}
+                    title={item.label}
+                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                      active
+                        ? "bg-[#40243B] text-[#FFFAF1]"
+                        : "text-[#6A5864] hover:bg-[#FFFAF1] hover:text-[#40243B]"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {!collapsed && <span>{item.label}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+
+        {/* Main Admin Workspace */}
+        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+          {/* Action Toolbar */}
+          <div className="flex flex-col justify-between gap-2 border-b border-[#E7E0D7] pb-4 sm:flex-row sm:items-center">
+            <div>
+              <h1 className="text-2xl font-bold text-[#40243B]">
+                {navItems.find((n) => n.id === section)?.label}
+              </h1>
+              <p className="text-xs text-[#6A5864]">
+                Role-enforced StaySetu operations console.
+              </p>
+            </div>
+          </div>
+
+          {msg && (
+            <div className="rounded-lg border border-[#b6ded6] bg-[#eef7f5] p-3 text-xs font-semibold text-[#126859]">
+              {msg}
+            </div>
+          )}
+
+          {/* Overview */}
+          {section === "overview" && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+                <div className="rounded-xl border border-[#E7E0D7] bg-white p-4">
+                  <div className="text-xs text-[#6A5864]">Total Users</div>
+                  <div className="mt-1 text-2xl font-bold text-[#40243B]">{users.length}</div>
+                </div>
+                <div className="rounded-xl border border-[#E7E0D7] bg-white p-4">
+                  <div className="text-xs text-[#6A5864]">Published Stays</div>
+                  <div className="mt-1 text-2xl font-bold text-[#126859]">
+                    {properties.filter((p) => p.status === "published").length}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[#E7E0D7] bg-white p-4">
+                  <div className="text-xs text-[#6A5864]">Pending Review</div>
+                  <div className="mt-1 text-2xl font-bold text-[#AE432E]">
+                    {properties.filter((p) => p.status === "pending_review").length}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[#E7E0D7] bg-white p-4">
+                  <div className="text-xs text-[#6A5864]">Open Reports</div>
+                  <div className="mt-1 text-2xl font-bold text-[#AE432E]">
+                    {reports.filter((r) => r.status === "open").length}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[#E7E0D7] bg-white p-4">
+                  <div className="text-xs text-[#6A5864]">Inquiries</div>
+                  <div className="mt-1 text-2xl font-bold text-[#40243B]">{inquiriesCount}</div>
+                </div>
+                <div className="rounded-xl border border-[#E7E0D7] bg-white p-4">
+                  <div className="text-xs text-[#6A5864]">Tracked Events</div>
+                  <div className="mt-1 text-2xl font-bold text-[#40243B]">{analyticsCount}</div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E7E0D7] bg-white p-5">
+                <h2 className="flex items-center gap-2 text-base font-bold text-[#40243B]">
+                  <BarChart3 className="h-4 w-4 text-[#126859]" />
+                  Recent Administrative Activity
+                </h2>
+                <ul className="mt-3 divide-y divide-[#E7E0D7] text-xs">
+                  {auditLogs.slice(0, 6).map((a) => (
+                    <li key={a.id} className="flex items-center justify-between py-2">
+                      <span>
+                        <strong className="text-[#40243B]">{a.action}</strong> on{" "}
+                        {a.entityType} {a.entityId ? `(${a.entityId.slice(0, 10)})` : ""}
+                      </span>
+                      <span className="text-[#6A5864]">{formatDateShort(a.createdAt)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+
+          {/* Properties & Moderation */}
+          {section === "properties" && (
+            <DataTable
+              data={properties}
+              columns={propColumns}
+              searchPlaceholder="Search properties, locality, PIN..."
+              searchKeys={(r) =>
+                `${r.title} ${r.localityName} ${r.pinCode} ${r.propertyType} ${r.status} ${r.verificationStatus}`
+              }
+              statusFilter={{
+                label: "Status",
+                getValue: (r) => r.status,
+                options: [
+                  { value: "published", label: "Published" },
+                  { value: "pending_review", label: "Pending Review" },
+                  { value: "draft", label: "Draft" },
+                  { value: "suspended", label: "Suspended" },
+                ],
+              }}
+              bulkActions={[
+                {
+                  label: "Approve & Publish",
+                  variant: "verified",
+                  onAction: async (ids) => {
+                    for (const id of ids) await moderateProperty(id, "published");
+                  },
+                },
+                {
+                  label: "Suspend Selected",
+                  variant: "danger",
+                  onAction: async (ids) => {
+                    if (!confirm(`Suspend ${ids.length} properties?`)) return;
+                    for (const id of ids) await moderateProperty(id, "suspended");
+                  },
+                },
+              ]}
+              exportFilename="staysetu-properties-moderation.csv"
+            />
+          )}
+
+          {/* Users & Roles */}
+          {section === "users" && (
+            <DataTable
+              data={users}
+              columns={userColumns}
+              searchPlaceholder="Search users by name or email..."
+              searchKeys={(r) => `${r.name} ${r.email} ${r.role}`}
+              statusFilter={{
+                label: "Role",
+                getValue: (r) => r.role,
+                options: [
+                  { value: "seeker", label: "Seeker" },
+                  { value: "owner", label: "Owner" },
+                  { value: "admin", label: "Admin" },
+                ],
+              }}
+              exportFilename="staysetu-users.csv"
+            />
+          )}
+
+          {/* Reports */}
+          {section === "reports" && (
+            <div className="space-y-3">
+              {reports.length === 0 ? (
+                <p className="text-sm text-[#6A5864]">No open reports.</p>
+              ) : (
+                reports.map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-[#E7E0D7] bg-white p-4 sm:flex-row sm:items-center"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2 text-sm font-semibold text-[#40243B]">
+                        <ShieldAlert className="h-4 w-4 text-[#AE432E]" />
+                        {r.reason} ({r.targetType}: {r.targetId})
+                      </div>
+                      <p className="mt-1 text-xs text-[#6A5864]">{r.details}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={r.status === "open" ? "danger" : "verified"}>
+                        {r.status}
+                      </Badge>
+                      {r.status === "open" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => resolveReport(r.id, "resolved")}
+                        >
+                          Mark Resolved
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* Data Imports */}
+          {section === "imports" && (
+            <section className="rounded-xl border border-[#E7E0D7] bg-white p-6 space-y-3">
+              <h2 className="text-lg font-bold text-[#40243B]">
+                Authorized CSV Data Import
+              </h2>
+              <p className="text-xs text-[#6A5864]">
+                Imported rows enter Pending Review with source provenance &amp; duplicate checking.
+              </p>
+              <form onSubmit={handleCsvImport} className="space-y-3">
+                <Textarea
+                  rows={5}
+                  value={csvText}
+                  onChange={(e) => setCsvText(e.target.value)}
+                  className="font-mono text-xs"
+                />
+                <Button type="submit" size="sm">
+                  Import CSV Rows
+                </Button>
+                {importResult && (
+                  <p className="text-xs font-medium text-[#126859]">{importResult}</p>
+                )}
+              </form>
+            </section>
+          )}
+
+          {/* Content & SEO */}
+          {section === "seo" && (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <form
+                onSubmit={handleCreateArticle}
+                className="rounded-xl border border-[#E7E0D7] bg-white p-5 space-y-3"
+              >
+                <h2 className="text-base font-bold text-[#40243B]">
+                  Publish New Guide Article
+                </h2>
+                <Input
+                  required
+                  placeholder="Article Title"
+                  value={artTitle}
+                  onChange={(e) => setArtTitle(e.target.value)}
+                />
+                <Input
+                  required
+                  placeholder="Short excerpt"
+                  value={artExcerpt}
+                  onChange={(e) => setArtExcerpt(e.target.value)}
+                />
+                <Textarea
+                  required
+                  rows={4}
+                  placeholder="Markdown / article body..."
+                  value={artContent}
+                  onChange={(e) => setArtContent(e.target.value)}
+                />
+                <Button type="submit" size="sm">
+                  Publish Guide
+                </Button>
+              </form>
+
+              <div className="rounded-xl border border-[#E7E0D7] bg-white p-5 space-y-4">
+                <h2 className="text-base font-bold text-[#40243B]">
+                  SEO 301 Redirect Manager
+                </h2>
+                <form onSubmit={handleCreateRedirect} className="flex gap-2">
+                  <Input
+                    required
+                    placeholder="/old-path"
+                    value={sourcePath}
+                    onChange={(e) => setSourcePath(e.target.value)}
+                    className="text-xs"
+                  />
+                  <Input
+                    required
+                    placeholder="/new-path"
+                    value={targetPath}
+                    onChange={(e) => setTargetPath(e.target.value)}
+                    className="text-xs"
+                  />
+                  <Button type="submit" size="sm">
+                    Add
+                  </Button>
+                </form>
+                <ul className="divide-y divide-[#E7E0D7] text-xs">
+                  {redirects.map((r) => (
+                    <li key={r.id} className="flex justify-between py-2 font-mono">
+                      <span>{r.sourcePath} → {r.targetPath}</span>
+                      <Badge variant="outline">{r.statusCode}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+
+          {/* Advertisements */}
+          {section === "ads" && (
+            <section className="rounded-xl border border-[#E7E0D7] bg-white p-6 space-y-4">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div>
+                  <h2 className="text-lg font-bold text-[#40243B]">
+                    Google AdSense Control Centre (Disabled by Default)
+                  </h2>
+                  <p className="text-xs text-[#6A5864]">
+                    Keep global ads disabled until site approval is granted.
+                  </p>
+                </div>
+                <Button
+                  variant={globalAds ? "danger" : "verified"}
+                  onClick={() => saveGlobalAds(!globalAds)}
+                >
+                  {globalAds ? "Disable Global Ads" : "Enable Global Ads"}
+                </Button>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Input
+                  placeholder="ca-pub-XXXXXXXXXXXXXXXX"
+                  value={publisherId}
+                  onChange={(e) => setPublisherId(e.target.value)}
+                  className="max-w-xs"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => saveGlobalAds(globalAds)}
+                >
+                  Save Publisher ID
+                </Button>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {placements.map((pl) => (
+                  <div
+                    key={pl.id}
+                    className="flex items-center justify-between rounded-lg border border-[#E7E0D7] p-3"
+                  >
+                    <div>
+                      <div className="text-sm font-semibold text-[#40243B]">{pl.label}</div>
+                      <div className="text-xs text-[#6A5864]">{pl.locationDescription}</div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant={pl.isEnabled ? "primary" : "outline"}
+                      onClick={() => toggleSlot(pl.id, !pl.isEnabled)}
+                    >
+                      {pl.isEnabled ? "Enabled" : "Disabled"}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Governance & Privacy */}
+          {section === "governance" && <AdminGovernancePanel />}
+
+          {/* Audit Logs */}
+          {section === "audit" && (
+            <DataTable
+              data={auditLogs}
+              columns={auditColumns}
+              searchPlaceholder="Search audit logs..."
+              searchKeys={(r) => `${r.action} ${r.entityType} ${r.reason || ""}`}
+              exportFilename="staysetu-audit-logs.csv"
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Super Admin Property Edit & Ordered Photos Modal */}
+      {editingProp && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-edit-prop-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#E7E0D7] bg-white p-5 shadow-xl sm:p-6">
+            <div className="mb-4 flex items-start justify-between gap-3 border-b border-[#E7E0D7] pb-3">
+              <div>
+                <h2
+                  id="admin-edit-prop-title"
+                  className="text-lg font-bold text-[#40243B]"
+                >
+                  Edit Property &amp; Photos
+                </h2>
+                <p className="text-xs text-[#6A5864]">
+                  {editingProp.localityName} · PIN {editingProp.pinCode}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close property editor"
+                onClick={() => setEditingProp(null)}
+                className="rounded-lg p-1.5 text-[#6A5864] hover:bg-[#FFFAF1] cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#40243B]">
+                  Property Title
+                </label>
+                <Input
+                  value={editingProp.title}
+                  onChange={(e) =>
+                    setEditingProp({ ...editingProp, title: e.target.value })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Min Rent (₹)
+                  </label>
+                  <Input
+                    type="number"
+                    value={editingProp.minRent}
+                    onChange={(e) =>
+                      setEditingProp({
+                        ...editingProp,
+                        minRent: Number(e.target.value),
+                      })
+                    }
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Deposit (₹)
+                  </label>
+                  <Input
+                    type="number"
+                    value={editingProp.securityDeposit}
+                    onChange={(e) =>
+                      setEditingProp({
+                        ...editingProp,
+                        securityDeposit: Number(e.target.value),
+                      })
+                    }
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Available Beds
+                  </label>
+                  <Input
+                    type="number"
+                    value={editingProp.availableBeds}
+                    onChange={(e) =>
+                      setEditingProp({
+                        ...editingProp,
+                        availableBeds: Number(e.target.value),
+                      })
+                    }
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Total Beds
+                  </label>
+                  <Input
+                    type="number"
+                    value={editingProp.totalBeds}
+                    onChange={(e) =>
+                      setEditingProp({
+                        ...editingProp,
+                        totalBeds: Number(e.target.value),
+                      })
+                    }
+                    className="mt-1"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Type
+                  </label>
+                  <Select
+                    value={editingProp.propertyType}
+                    onChange={(e) =>
+                      setEditingProp({
+                        ...editingProp,
+                        propertyType: e.target.value,
+                      })
+                    }
+                    className="mt-1"
+                  >
+                    <option value="pg">PG</option>
+                    <option value="hostel">Hostel</option>
+                    <option value="coliving">Co-Living</option>
+                    <option value="private_room">Private Room</option>
+                    <option value="shared_apartment">Shared Flat</option>
+                  </Select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Gender
+                  </label>
+                  <Select
+                    value={editingProp.genderPolicy}
+                    onChange={(e) =>
+                      setEditingProp({
+                        ...editingProp,
+                        genderPolicy: e.target.value,
+                      })
+                    }
+                    className="mt-1"
+                  >
+                    <option value="boys">Boys</option>
+                    <option value="girls">Girls</option>
+                    <option value="unisex">Unisex</option>
+                  </Select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Status
+                  </label>
+                  <Select
+                    value={editingProp.status}
+                    onChange={(e) =>
+                      setEditingProp({
+                        ...editingProp,
+                        status: e.target.value,
+                      })
+                    }
+                    className="mt-1"
+                  >
+                    <option value="published">Published</option>
+                    <option value="pending_review">Pending Review</option>
+                    <option value="draft">Draft</option>
+                    <option value="suspended">Suspended</option>
+                    <option value="archived">Archived</option>
+                  </Select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Verification
+                  </label>
+                  <Select
+                    value={editingProp.verificationStatus}
+                    onChange={(e) =>
+                      setEditingProp({
+                        ...editingProp,
+                        verificationStatus: e.target.value,
+                      })
+                    }
+                    className="mt-1"
+                  >
+                    <option value="unverified">Unverified</option>
+                    <option value="pending">Pending</option>
+                    <option value="verified">Verified</option>
+                    <option value="rejected">Rejected</option>
+                  </Select>
+                </div>
+              </div>
+
+              <PropertyPhotoManager
+                images={editingProp.images}
+                onChange={(next) =>
+                  setEditingProp({ ...editingProp, images: next })
+                }
+              />
+
+              <div className="flex justify-end gap-2 border-t border-[#E7E0D7] pt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingProp(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  disabled={savingProp}
+                  onClick={saveEditedProperty}
+                >
+                  {savingProp ? "Saving..." : "Save & Sync Live Site"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Command Palette (Ctrl+K) */}
+      {cmdOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin command palette"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-20"
+          onClick={() => setCmdOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-[#E7E0D7] bg-white p-3 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Input
+              autoFocus
+              placeholder="Jump to module (e.g. properties, users, audit)..."
+              value={cmdQuery}
+              onChange={(e) => setCmdQuery(e.target.value)}
+            />
+            <div className="mt-2 max-h-64 overflow-y-auto space-y-1">
+              {navItems
+                .filter((n) =>
+                  n.label.toLowerCase().includes(cmdQuery.toLowerCase())
+                )
+                .map((n) => {
+                  const Icon = n.icon;
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => {
+                        setSection(n.id);
+                        setCmdOpen(false);
+                        setCmdQuery("");
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#40243B] hover:bg-[#FFFAF1] cursor-pointer"
+                    >
+                      <Icon className="h-4 w-4 text-[#AE432E]" />
+                      {n.label}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

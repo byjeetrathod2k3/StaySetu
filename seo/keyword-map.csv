@@ -1,0 +1,17 @@
+query,intent,target_url,status,notes
+pg in ahmedabad,transactional,/ahmedabad/pg,live,Primary category landing page
+boys pg in ahmedabad,transactional,/ahmedabad/boys-pg,live,Gender-filtered category page
+girls pg in ahmedabad,transactional,/ahmedabad/girls-pg,live,Gender-filtered category page
+hostels in ahmedabad,transactional,/ahmedabad/hostels,live,Hostel directory page
+coliving in ahmedabad,transactional,/ahmedabad/coliving,live,Co-living landing page
+rooms for rent in ahmedabad,transactional,/ahmedabad/rooms-for-rent,live,Private rooms page
+shared apartments in ahmedabad,transactional,/ahmedabad/shared-apartments,live,Flatshare landing page
+pg under 6000 in ahmedabad,transactional,/ahmedabad/pg-under-6000,live,Budget filter landing page
+pg under 8000 in ahmedabad,transactional,/ahmedabad/pg-under-8000,live,Budget filter landing page
+pg under 10000 in ahmedabad,transactional,/ahmedabad/pg-under-10000,live,Budget filter landing page
+find roommates in ahmedabad,transactional,/roommates,live,Compatibility roommate finder
+ahmedabad pg cost of living calculator,informational,/tools,live,Free interactive calculator tool
+ahmedabad pg living guides,informational,/guides,live,Editorial guides hub
+pg in navrangpura ahmedabad,transactional,/ahmedabad/pg/navrangpura,live,Locality page (indexed when active/described)
+pg near gujarat university ahmedabad,transactional,/ahmedabad/pg-near/gujarat-university,live,Landmark proximity page
+list pg property free ahmedabad,transactional,/list-property,live,Owner acquisition landing page

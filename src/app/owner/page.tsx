@@ -1,0 +1,79 @@
+import React from "react";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { desc, eq } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { getCurrentUser } from "@/lib/auth";
+import { isOwnerRole } from "@/lib/rbac";
+import { getAllAmenities, getAllLocalities } from "@/lib/queries";
+import { OwnerPortalClient } from "@/components/owner/OwnerPortalClient";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Owner Portal",
+  robots: { index: false, follow: false },
+};
+
+export default async function OwnerPortalPage() {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login?next=/owner");
+  }
+  if (!isOwnerRole(user.roles)) {
+    redirect("/dashboard");
+  }
+
+  const db = await getDb();
+  const [myProps, myInquiries, localities, amenities] = await Promise.all([
+    db
+      .select()
+      .from(schema.properties)
+      .where(eq(schema.properties.ownerId, user.id))
+      .orderBy(desc(schema.properties.updatedAt)),
+    db
+      .select()
+      .from(schema.inquiries)
+      .where(eq(schema.inquiries.recipientId, user.id))
+      .orderBy(desc(schema.inquiries.createdAt)),
+    getAllLocalities(),
+    getAllAmenities(),
+  ]);
+
+  return (
+    <OwnerPortalClient
+      userName={user.name}
+      initialProperties={myProps.map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        title: p.title,
+        propertyType: p.propertyType,
+        minRent: p.minRent,
+        availableBeds: p.availableBeds,
+        totalBeds: p.totalBeds,
+        status: p.status,
+        verificationStatus: p.verificationStatus,
+        viewsCount: p.viewsCount,
+        images: (() => {
+          try {
+            const parsed = JSON.parse(p.images);
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        })(),
+      }))}
+      initialInquiries={myInquiries.map((i) => ({
+        id: i.id,
+        senderName: i.senderName,
+        senderEmail: i.senderEmail,
+        senderPhone: i.senderPhone,
+        message: i.message,
+        status: i.status,
+        ownerReply: i.ownerReply,
+      }))}
+      localities={localities.map((l) => ({ id: l.id, name: l.name }))}
+      amenities={amenities.map((a) => ({ id: a.id, name: a.name }))}
+    />
+  );
+}

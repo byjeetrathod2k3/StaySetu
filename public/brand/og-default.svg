@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#FFFAF1"/>
+  <rect x="48" y="48" width="1104" height="534" rx="28" fill="#FFFFFF" stroke="#E7E0D7" stroke-width="3"/>
+  <rect x="96" y="108" width="96" height="96" rx="22" fill="#40243B"/>
+  <path d="M118 164C118 148 130 136 144 136C158 136 170 148 170 164" stroke="#DCE78A" stroke-width="7" stroke-linecap="round"/>
+  <path d="M130 164V180H158V164" stroke="#FFFAF1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="144" cy="154" r="5.5" fill="#AE432E"/>
+  <text x="218" y="156" fill="#40243B" font-family="system-ui, sans-serif" font-size="48" font-weight="800">StaySetu</text>
+  <text x="218" y="196" fill="#6A5864" font-family="system-ui, sans-serif" font-size="24" font-weight="600">Find your space. Find your people.</text>
+  <text x="96" y="310" fill="#162B2B" font-family="system-ui, sans-serif" font-size="50" font-weight="800">PGs, Hostels &amp; Roommates in Ahmedabad</text>
+  <text x="96" y="370" fill="#6A5864" font-family="system-ui, sans-serif" font-size="28" font-weight="500">100% Free Listings · Zero Brokerage · Direct Owner Connection</text>
+  <rect x="96" y="430" width="320" height="64" rx="14" fill="#DCE78A"/>
+  <text x="128" y="470" fill="#40243B" font-family="system-ui, sans-serif" font-size="24" font-weight="700">26+ Ahmedabad Localities</text>
+  <rect x="440" y="430" width="300" height="64" rx="14" fill="#D9E4F2"/>
+  <text x="472" y="470" fill="#162B2B" font-family="system-ui, sans-serif" font-size="24" font-weight="700">16+ Colleges &amp; Metro Hubs</text>
+</svg>

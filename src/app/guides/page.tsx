@@ -1,0 +1,50 @@
+import React from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { BookOpen } from "lucide-react";
+import { getPublishedArticles } from "@/lib/queries";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Ahmedabad Accommodation & PG Guides",
+  description:
+    "Practical local guides on finding PGs, hostels, metro commutes, and deposit safety in Ahmedabad.",
+  alternates: { canonical: "/guides" },
+};
+
+export default async function GuidesIndexPage() {
+  const articles = await getPublishedArticles();
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <h1 className="text-3xl font-bold text-[#1c1917]">
+        Ahmedabad Accommodation Guides
+      </h1>
+      <p className="mt-2 text-sm text-[#57534e]">
+        Research-backed guides for students and working professionals moving to Ahmedabad.
+      </p>
+
+      <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2">
+        {articles.map((art) => (
+          <Link
+            key={art.id}
+            href={`/guides/${art.slug}`}
+            className="flex flex-col rounded-xl border border-[#e7e5e4] bg-white p-6 transition-shadow hover:shadow-[var(--shadow-sm)]"
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#c2410c]">
+              <BookOpen className="h-4 w-4" />
+              <span className="uppercase">{art.category}</span>
+              <span className="text-[#78716c]">· {art.readingTimeMins} min read</span>
+            </div>
+            <h2 className="mt-3 text-lg font-bold text-[#1c1917]">{art.title}</h2>
+            <p className="mt-2 text-sm text-[#57534e]">{art.excerpt}</p>
+            <span className="mt-4 text-xs font-semibold text-[#c2410c]">
+              Read article →
+            </span>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}

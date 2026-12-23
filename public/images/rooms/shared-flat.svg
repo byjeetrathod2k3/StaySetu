@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" fill="none">
+  <rect width="800" height="520" fill="#F5F3EF"/>
+  <rect x="48" y="48" width="704" height="424" rx="16" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="2"/>
+  <rect x="96" y="96" width="380" height="300" rx="12" fill="#FAF9F6" stroke="#E7E5E4" stroke-width="2"/>
+  <rect x="504" y="96" width="200" height="140" rx="12" fill="#FFF7ED" stroke="#FED7AA" stroke-width="2"/>
+  <rect x="504" y="256" width="200" height="140" rx="12" fill="#F0FDFA" stroke="#99F6E4" stroke-width="2"/>
+  <rect x="136" y="136" width="300" height="130" rx="10" fill="#EDE9E3"/>
+  <rect x="156" y="290" width="260" height="70" rx="8" fill="#C2410C" opacity="0.16"/>
+  <text x="96" y="448" fill="#78716C" font-family="system-ui, sans-serif" font-size="18" font-weight="600">Furnished Shared Apartment · Kitchen &amp; Balcony</text>
+</svg>

@@ -1,0 +1,106 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { BRAND_CONFIG } from "@/config/brand";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Sign in failed");
+        return;
+      }
+      const role = data.user?.role;
+      const target =
+        role === "admin" ? "/admin" : role === "owner" ? "/owner" : "/dashboard";
+      router.push(target);
+      router.refresh();
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
+      <div className="rounded-2xl border border-[#e7e5e4] bg-white p-6 sm:p-8 shadow-[var(--shadow-xs)]">
+        <h1 className="text-2xl font-bold text-[#1c1917]">
+          Sign in to {BRAND_CONFIG.name}
+        </h1>
+        <p className="mt-1 text-sm text-[#57534e]">
+          Access your saved stays, roommate profile, or owner listings.
+        </p>
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#1c1917]">
+              Email Address
+            </label>
+            <Input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="mt-1"
+            />
+          </div>
+          <div>
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold text-[#1c1917]">
+                Password
+              </label>
+              <Link
+                href="/recover"
+                className="text-xs font-medium text-[#c2410c] hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+            <Input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="mt-1"
+            />
+          </div>
+
+          {error && <p className="text-xs font-medium text-[#b91c1c]">{error}</p>}
+
+          <Button type="submit" disabled={loading} className="w-full">
+            {loading ? "Signing in..." : "Sign in"}
+          </Button>
+        </form>
+
+        <p className="mt-6 text-center text-xs text-[#57534e]">
+          New to {BRAND_CONFIG.name}?{" "}
+          <Link href="/register" className="font-semibold text-[#c2410c] hover:underline">
+            Create a free account
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" fill="none">
+  <rect width="800" height="520" fill="#F5F3EF"/>
+  <rect x="48" y="48" width="704" height="424" rx="16" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="2"/>
+  <rect x="96" y="100" width="608" height="170" rx="12" fill="#FAF9F6" stroke="#E7E5E4" stroke-width="2"/>
+  <rect x="140" y="135" width="220" height="100" rx="10" fill="#FFF7ED" stroke="#C2410C" stroke-width="2"/>
+  <rect x="400" y="135" width="260" height="100" rx="10" fill="#F0FDFA" stroke="#0F766E" stroke-width="2"/>
+  <rect x="96" y="305" width="290" height="100" rx="10" fill="#EDE9E3" stroke="#D6D3D1" stroke-width="2"/>
+  <rect x="414" y="305" width="290" height="100" rx="10" fill="#EDE9E3" stroke="#D6D3D1" stroke-width="2"/>
+  <text x="96" y="448" fill="#78716C" font-family="system-ui, sans-serif" font-size="18" font-weight="600">Co-Living Lounge &amp; WFH Workstations · High-Speed Wi-Fi</text>
+</svg>

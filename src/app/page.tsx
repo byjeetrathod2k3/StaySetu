@@ -1,69 +1,384 @@
-import Image from "next/image";
+import React from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import {
+  ArrowRight,
+  BookOpen,
+  Building2,
+  CheckCircle2,
+  GraduationCap,
+  MapPin,
+  ShieldCheck,
+  TrainFront,
+  Users,
+  Briefcase,
+} from "lucide-react";
+import {
+  getAdConfig,
+  getAllLandmarks,
+  getAllLocalities,
+  getPublishedArticles,
+  searchProperties,
+} from "@/lib/queries";
+import { LocationSearchBox } from "@/components/search/LocationSearchBox";
+import { PropertyCard } from "@/components/property/PropertyCard";
+import { AdSlot } from "@/components/ads/AdSlot";
+import { Badge } from "@/components/ui/badge";
+import { formatINR } from "@/lib/utils";
+import { BRAND_CONFIG } from "@/config/brand";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: `${BRAND_CONFIG.name} — Zero-Brokerage PGs, Hostels & Roommates in Ahmedabad`,
+  description: BRAND_CONFIG.description,
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: `${BRAND_CONFIG.name} — Zero-Brokerage PGs, Hostels & Roommates in Ahmedabad`,
+    description: BRAND_CONFIG.description,
+    url: "/",
+  },
+};
+
+export default async function HomePage() {
+  const [recentProps, localities, landmarks, articles, adConfig] =
+    await Promise.all([
+      searchProperties({ limit: 6, sort: "relevant" }),
+      getAllLocalities(),
+      getAllLandmarks(),
+      getPublishedArticles(),
+      getAdConfig(),
+    ]);
+
+  const popularLocalities = localities.filter((l) => l.isPopular).slice(0, 8);
+  const colleges = landmarks
+    .filter((l) => l.category === "university" || l.category === "college")
+    .slice(0, 6);
+  const metroAndTech = landmarks
+    .filter((l) => l.category === "metro" || l.category === "it_park")
+    .slice(0, 6);
+
+  const homeMidAd = adConfig.placements.find((p) => p.slotKey === "homepage_mid");
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="pb-8">
+      {/* Hero Section */}
+      <section className="border-b border-[#E7E0D7] bg-white">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
+          <div className="max-w-3xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#c5d46b] bg-[#DCE78A] px-3 py-1 text-xs font-bold text-[#40243B]">
+              <span>Ahmedabad Launch</span>
+              <span>·</span>
+              <span>100% Free &amp; Zero Brokerage</span>
+            </div>
+
+            <h1 className="mt-4 text-3xl font-bold tracking-tight text-[#40243B] sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
+              Find PGs, hostels &amp; compatible roommates in Ahmedabad — directly.
+            </h1>
+
+            <p className="mt-3 text-base leading-relaxed text-[#6A5864] sm:text-lg">
+              {BRAND_CONFIG.name} connects students, working professionals, and
+              property owners with transparent per-bed pricing, honest house
+              rules, and zero platform commissions.
+            </p>
+
+            <div className="mt-6">
+              <LocationSearchBox />
+            </div>
+
+            {/* Quick Category Pills */}
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <Link
+                href="/ahmedabad/pg"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E0D7] bg-[#FFFAF1] px-3 py-1.5 text-xs font-medium text-[#40243B] hover:border-[#40243B] hover:bg-[#DCE78A]/40"
+              >
+                <Building2 className="h-3.5 w-3.5 text-[#AE432E]" />
+                Explore PGs
+              </Link>
+              <Link
+                href="/ahmedabad/hostels"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E0D7] bg-[#FFFAF1] px-3 py-1.5 text-xs font-medium text-[#40243B] hover:border-[#40243B] hover:bg-[#DCE78A]/40"
+              >
+                Hostels
+              </Link>
+              <Link
+                href="/ahmedabad/coliving"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E0D7] bg-[#FFFAF1] px-3 py-1.5 text-xs font-medium text-[#40243B] hover:border-[#40243B] hover:bg-[#DCE78A]/40"
+              >
+                Co-Living
+              </Link>
+              <Link
+                href="/roommates"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E0D7] bg-[#FFFAF1] px-3 py-1.5 text-xs font-medium text-[#40243B] hover:border-[#40243B] hover:bg-[#DCE78A]/40"
+              >
+                <Users className="h-3.5 w-3.5 text-[#126859]" />
+                Find Roommates
+              </Link>
+              <Link
+                href="/tools"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E0D7] bg-[#D9E4F2] px-3 py-1.5 text-xs font-semibold text-[#162B2B] hover:border-[#40243B]"
+              >
+                Cost Calculator &amp; Tools
+              </Link>
+              <Link
+                href="/list-property"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#c5d46b] bg-[#DCE78A] px-3 py-1.5 text-xs font-bold text-[#40243B] hover:bg-[#cfe06a]"
+              >
+                List a Property Free →
+              </Link>
+            </div>
+          </div>
+
+          {/* Audience & Gender Quick Cards */}
+          <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {[
+              { label: "Boys PG", href: "/search?type=pg&gender=boys", sub: "Single & Sharing" },
+              { label: "Girls PG", href: "/search?type=pg&gender=girls", sub: "Warden & Safe" },
+              { label: "Unisex Co-Living", href: "/search?gender=unisex", sub: "IT & Corporate" },
+              { label: "Under ₹7,500", href: "/search?maxRent=7500", sub: "Student Budget" },
+              { label: "Food Included", href: "/search?food=included", sub: "Veg & Mess" },
+              { label: "Direct Owner", href: "/search?ownerOnly=true", sub: "Zero Brokerage" },
+            ].map((item) => (
+              <Link
+                key={item.label}
+                href={item.href}
+                className="rounded-xl border border-[#e7e5e4] bg-[#faf9f6] p-3.5 transition-colors hover:border-[#c2410c] hover:bg-white"
+              >
+                <div className="text-sm font-semibold text-[#1c1917]">
+                  {item.label}
+                </div>
+                <div className="mt-0.5 text-xs text-[#57534e]">{item.sub}</div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Featured / Recently Updated Listings */}
+      <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-bold text-[#1c1917] sm:text-2xl">
+                Explore Ahmedabad Accommodations
+              </h2>
+              <Badge variant="demo">Demo Seed Data</Badge>
+            </div>
+            <p className="mt-1 text-sm text-[#57534e]">
+              Sample listings shown below are clearly labelled as Demo Listings for
+              development &amp; testing.
+            </p>
+          </div>
+          <Link
+            href="/search"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-[#c2410c] hover:underline"
+          >
+            View all listings <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {recentProps.items.map((prop) => (
+            <PropertyCard key={prop.id} property={prop} />
+          ))}
+        </div>
+      </section>
+
+      {/* Popular Ahmedabad Neighbourhoods */}
+      <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-bold text-[#1c1917] sm:text-2xl">
+              Popular Ahmedabad Neighbourhoods
+            </h2>
+            <p className="mt-1 text-sm text-[#57534e]">
+              Explore rent ranges and local connectivity across 26+ Ahmedabad areas.
+            </p>
+          </div>
+          <Link
+            href="/locations"
+            className="text-sm font-semibold text-[#c2410c] hover:underline shrink-0"
+          >
+            All 26 localities →
+          </Link>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {popularLocalities.map((loc) => (
+            <Link
+              key={loc.id}
+              href={`/ahmedabad/pg/${loc.slug}`}
+              className="group rounded-xl border border-[#e7e5e4] bg-white p-4 transition-shadow hover:shadow-[var(--shadow-sm)]"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-[#1c1917] group-hover:text-[#c2410c]">
+                  {loc.name}
+                </h3>
+                <MapPin className="h-4 w-4 text-[#78716c] group-hover:text-[#c2410c]" />
+              </div>
+              <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#57534e]">
+                {loc.description}
+              </p>
+              <div className="mt-3 font-mono text-xs font-medium text-[#0f766e]">
+                Typical: {formatINR(loc.avgRentMin)} – {formatINR(loc.avgRentMax)}/mo
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* College, Workplace & Metro Discovery */}
+      <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="rounded-xl border border-[#e7e5e4] bg-white p-6">
+            <div className="flex items-center gap-2 text-[#c2410c]">
+              <GraduationCap className="h-5 w-5" />
+              <h2 className="text-lg font-bold text-[#1c1917]">
+                Stays Near Colleges &amp; Universities
+              </h2>
+            </div>
+            <p className="mt-1 text-sm text-[#57534e]">
+              Discover student PGs and hostels sorted by distance to your campus.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {colleges.map((c) => (
+                <Link
+                  key={c.id}
+                  href={`/ahmedabad/pg-near/${c.slug}`}
+                  className="rounded-lg border border-[#e7e5e4] bg-[#faf9f6] px-3 py-2 text-xs font-medium text-[#1c1917] hover:border-[#c2410c] hover:text-[#c2410c]"
+                >
+                  {c.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#e7e5e4] bg-white p-6">
+            <div className="flex items-center gap-2 text-[#0f766e]">
+              <TrainFront className="h-5 w-5" />
+              <h2 className="text-lg font-bold text-[#1c1917]">
+                Near Metro Stations &amp; IT Hubs
+              </h2>
+            </div>
+            <p className="mt-1 text-sm text-[#57534e]">
+              Find rooms along the Ahmedabad Blue &amp; Red Metro lines and SG Highway.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {metroAndTech.map((m) => (
+                <Link
+                  key={m.id}
+                  href={`/ahmedabad/pg-near/${m.slug}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#e7e5e4] bg-[#faf9f6] px-3 py-2 text-xs font-medium text-[#1c1917] hover:border-[#0f766e] hover:text-[#0f766e]"
+                >
+                  <Briefcase className="h-3 w-3" />
+                  {m.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Optional AdSlot (disabled by default) */}
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <AdSlot
+          slotKey="homepage_mid"
+          globalEnabled={adConfig.globalEnabled}
+          slotEnabled={homeMidAd?.isEnabled ?? false}
+          publisherId={adConfig.publisherId}
+          adUnitId={homeMidAd?.adUnitId}
+          minHeightPx={homeMidAd?.minHeightPx ?? 90}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+      </div>
+
+      {/* How It Works & Safety */}
+      <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
+        <div className="rounded-2xl border border-[#e7e5e4] bg-white p-6 sm:p-8">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+            <div>
+              <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#fff7ed] text-[#c2410c]">
+                <CheckCircle2 className="h-5 w-5" />
+              </div>
+              <h3 className="mt-3 text-base font-bold text-[#1c1917]">
+                100% Free &amp; Direct
+              </h3>
+              <p className="mt-1.5 text-sm text-[#57534e]">
+                Owners list for free and seekers browse without paywalls,
+                subscriptions, or hidden brokerage fees.
+              </p>
+            </div>
+            <div>
+              <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#f0fdfa] text-[#0f766e]">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <h3 className="mt-3 text-base font-bold text-[#1c1917]">
+                Privacy &amp; Safety First
+              </h3>
+              <p className="mt-1.5 text-sm text-[#57534e]">
+                Phone numbers are only shown when owners explicitly consent.
+                Always visit properties in person before paying any deposit.
+              </p>
+            </div>
+            <div>
+              <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#eef2ff] text-[#4338ca]">
+                <Users className="h-5 w-5" />
+              </div>
+              <h3 className="mt-3 text-base font-bold text-[#1c1917]">
+                Transparent Roommate Matching
+              </h3>
+              <p className="mt-1.5 text-sm text-[#57534e]">
+                Match by budget, locality, food preference, sleep schedule, and
+                WFH habits — with clear compatibility explanations.
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      </section>
+
+      {/* Local Accommodation Guides */}
+      <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
+        <div className="flex items-end justify-between">
+          <div>
+            <h2 className="text-xl font-bold text-[#1c1917] sm:text-2xl">
+              Ahmedabad Accommodation Guides
+            </h2>
+            <p className="mt-1 text-sm text-[#57534e]">
+              Practical local advice on localities, metro commutes, and deposit checklists.
+            </p>
+          </div>
+          <Link
+            href="/guides"
+            className="text-sm font-semibold text-[#c2410c] hover:underline"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            All guides →
+          </Link>
         </div>
-      </main>
+
+        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
+          {articles.slice(0, 3).map((art) => (
+            <Link
+              key={art.id}
+              href={`/guides/${art.slug}`}
+              className="flex flex-col rounded-xl border border-[#e7e5e4] bg-white p-5 transition-shadow hover:shadow-[var(--shadow-sm)]"
+            >
+              <div className="flex items-center gap-2 text-xs font-medium text-[#c2410c]">
+                <BookOpen className="h-3.5 w-3.5" />
+                <span className="uppercase">{art.category}</span>
+                <span className="text-[#78716c]">· {art.readingTimeMins} min read</span>
+              </div>
+              <h3 className="mt-2.5 text-base font-semibold text-[#1c1917] line-clamp-2">
+                {art.title}
+              </h3>
+              <p className="mt-2 text-sm text-[#57534e] line-clamp-3">
+                {art.excerpt}
+              </p>
+              <span className="mt-auto pt-4 text-xs font-semibold text-[#c2410c]">
+                Read guide →
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
