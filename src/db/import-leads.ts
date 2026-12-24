@@ -1,7 +1,9 @@
 import fs from "fs";
 import path from "path";
 import { eq } from "drizzle-orm";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { getDb } from "./index";
+import * as schema from "./schema";
 import {
   dataImports,
   dataSources,
@@ -29,8 +31,6 @@ const EXTRA_LOCALITIES = [
     id: "loc_ellisbridge",
     slug: "ellisbridge",
     name: "Ellisbridge",
-    nameGu: "એલિસબ્રિજ",
-    nameHi: "एलिसब्रिज",
     pinCodes: JSON.stringify(["380006"]),
     lat: 23.0205,
     lng: 72.567,
@@ -44,8 +44,6 @@ const EXTRA_LOCALITIES = [
     id: "loc_memnagar",
     slug: "memnagar",
     name: "Memnagar",
-    nameGu: "મેમનગર",
-    nameHi: "मेमनगर",
     pinCodes: JSON.stringify(["380052"]),
     lat: 23.0471,
     lng: 72.5364,
@@ -59,8 +57,6 @@ const EXTRA_LOCALITIES = [
     id: "loc_usmanpura",
     slug: "usmanpura",
     name: "Usmanpura",
-    nameGu: "ઉસ્માનપુરા",
-    nameHi: "उस्मानपुरा",
     pinCodes: JSON.stringify(["380013", "380014"]),
     lat: 23.0498,
     lng: 72.5701,
@@ -74,8 +70,6 @@ const EXTRA_LOCALITIES = [
     id: "loc_ghatlodiya",
     slug: "ghatlodiya",
     name: "Ghatlodiya",
-    nameGu: "ઘાટલોડિયા",
-    nameHi: "घाटलोदिया",
     pinCodes: JSON.stringify(["380061"]),
     lat: 23.063,
     lng: 72.5372,
@@ -89,8 +83,6 @@ const EXTRA_LOCALITIES = [
     id: "loc_shahibag",
     slug: "shahibag",
     name: "Shahibag",
-    nameGu: "શાહીબાગ",
-    nameHi: "शाहीबाग",
     pinCodes: JSON.stringify(["380004", "380016"]),
     lat: 23.0585,
     lng: 72.5937,
@@ -104,8 +96,6 @@ const EXTRA_LOCALITIES = [
     id: "loc_old_city",
     slug: "old-city",
     name: "Old City (Kalupur / Bhadra)",
-    nameGu: "કાલુપુર / ભદ્ર",
-    nameHi: "कालूपुर / भद्र",
     pinCodes: JSON.stringify(["380001", "380002"]),
     lat: 23.0273,
     lng: 72.5936,
@@ -119,8 +109,6 @@ const EXTRA_LOCALITIES = [
     id: "loc_sarkhej",
     slug: "sarkhej",
     name: "Sarkhej",
-    nameGu: "સરખેજ",
-    nameHi: "सरखेज",
     pinCodes: JSON.stringify(["380055", "382210"]),
     lat: 22.9875,
     lng: 72.4981,
@@ -139,11 +127,14 @@ function normTitle(t: string): string {
     .trim();
 }
 
-export async function importLeads() {
+export async function importLeads(dbArg?: PostgresJsDatabase<typeof schema>) {
   const jsonPath = path.join(process.cwd(), "src/db/imported-ahmedabad-leads.json");
+  if (!fs.existsSync(jsonPath)) {
+    return { totalLeadsInFile: 0, importedRows: 0, skippedDuplicatesInDb: 0 };
+  }
   const leads: LeadRecord[] = JSON.parse(fs.readFileSync(jsonPath, "utf-8"));
 
-  const db = await getDb();
+  const db = dbArg ?? (await getDb());
 
   // 1. Ensure all extra localities exist
   const existingLocs = await db.select().from(localities);
@@ -151,16 +142,13 @@ export async function importLeads() {
 
   for (const loc of EXTRA_LOCALITIES) {
     if (!locBySlug.has(loc.slug)) {
-      await db.insert(localities).values({
+      const row = {
         ...loc,
         cityId: "city_ahmedabad",
         aliases: JSON.stringify([loc.name.toLowerCase(), loc.slug]),
-      });
-      locBySlug.set(loc.slug, {
-        ...loc,
-        cityId: "city_ahmedabad",
-        aliases: JSON.stringify([loc.name.toLowerCase(), loc.slug]),
-      });
+      };
+      await db.insert(localities).values(row).onConflictDoNothing();
+      locBySlug.set(loc.slug, row);
     }
   }
 
@@ -171,14 +159,17 @@ export async function importLeads() {
     .from(dataSources)
     .where(eq(dataSources.id, sourceId));
   if (existingSrc.length === 0) {
-    await db.insert(dataSources).values({
-      id: sourceId,
-      name: "Ahmedabad Accommodation Directory Import (2026)",
-      sourceType: "csv_import",
-      license: "Directory Lead Import — Owner Verification Pending",
-      attribution: "Deduplicated Ahmedabad PG & Hostel Leads (leads-2f75460e & leads-baf076e5)",
-      isAuthorized: true,
-    });
+    await db
+      .insert(dataSources)
+      .values({
+        id: sourceId,
+        name: "Ahmedabad Accommodation Directory Import (2026)",
+        sourceType: "csv_import",
+        license: "Directory Lead Import — Owner Verification Pending",
+        attribution: "Deduplicated Ahmedabad PG & Hostel Leads (leads-2f75460e & leads-baf076e5)",
+        isAuthorized: true,
+      })
+      .onConflictDoNothing();
   }
 
   // 3. Load existing properties to prevent duplicates & slug collisions
@@ -188,20 +179,30 @@ export async function importLeads() {
       slug: properties.slug,
       title: properties.title,
       pinCode: properties.pinCode,
+      contactPhone: properties.contactPhone,
     })
     .from(properties);
 
   const existingTitlePin = new Set(
     existingProps.map((p) => `${normTitle(p.title)}|${p.pinCode}`)
   );
+  const existingTitlePhone = new Set(
+    existingProps
+      .filter((p) => Boolean(p.contactPhone))
+      .map((p) => `${normTitle(p.title)}|${p.contactPhone}`)
+  );
   const existingSlugs = new Set(existingProps.map((p) => p.slug));
 
-  let importedCount = 0;
+  const toInsert: (typeof properties.$inferInsert)[] = [];
   let skippedCount = 0;
 
   for (const item of leads) {
     const tpKey = `${normTitle(item.title)}|${item.pinCode}`;
-    if (existingTitlePin.has(tpKey)) {
+    const phoneKey = item.phone ? `${normTitle(item.title)}|${item.phone}` : null;
+    if (
+      existingTitlePin.has(tpKey) ||
+      (phoneKey && existingTitlePhone.has(phoneKey))
+    ) {
       skippedCount++;
       continue;
     }
@@ -214,6 +215,7 @@ export async function importLeads() {
     }
     existingSlugs.add(slug);
     existingTitlePin.add(tpKey);
+    if (phoneKey) existingTitlePhone.add(phoneKey);
 
     const loc = locBySlug.get(item.localitySlug) ?? locBySlug.get("navrangpura")!;
 
@@ -236,7 +238,7 @@ export async function importLeads() {
 
     const description = `${item.title} is a ${genderLabel.toLowerCase()} ${typeLabel.toLowerCase()} located in ${loc.name}, Ahmedabad (${item.pinCode}). Address: ${item.addressLine}. This is a directory listing awaiting direct owner verification for detailed room pricing and live bed availability.`;
 
-    await db.insert(properties).values({
+    toInsert.push({
       id: newId("prop"),
       slug,
       ownerId: "usr_admin",
@@ -275,34 +277,52 @@ export async function importLeads() {
       verificationStatus: "unverified",
       isDemo: false,
     });
-
-    importedCount++;
   }
 
-  // 4. Record import summary in data_imports
-  await db.insert(dataImports).values({
-    id: newId("imp"),
-    sourceId,
-    uploadedBy: "usr_admin",
-    filename: "leads-2f75460e.xlsx + leads-baf076e5.xlsx (deduplicated)",
-    totalRows: leads.length,
-    importedRows: importedCount,
-    skippedRows: skippedCount,
-    status: "completed",
-  });
+  // Batch insert in chunks of 50 for fast production seeding
+  const CHUNK_SIZE = 50;
+  for (let i = 0; i < toInsert.length; i += CHUNK_SIZE) {
+    const chunk = toInsert.slice(i, i + CHUNK_SIZE);
+    await db.insert(properties).values(chunk).onConflictDoNothing();
+  }
 
-  console.log(
-    JSON.stringify({
-      totalLeadsInFile: leads.length,
+  const importedCount = toInsert.length;
+
+  // 4. Record import summary in data_imports only when new rows were added
+  if (importedCount > 0) {
+    await db.insert(dataImports).values({
+      id: newId("imp"),
+      sourceId,
+      uploadedBy: "usr_admin",
+      filename: "leads-2f75460e.xlsx + leads-baf076e5.xlsx (deduplicated)",
+      totalRows: leads.length,
       importedRows: importedCount,
-      skippedDuplicatesInDb: skippedCount,
-    })
-  );
+      skippedRows: skippedCount,
+      status: "completed",
+    });
+  }
+
+  return {
+    totalLeadsInFile: leads.length,
+    importedRows: importedCount,
+    skippedDuplicatesInDb: skippedCount,
+  };
 }
 
-importLeads()
-  .then(() => process.exit(0))
-  .catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
+const isCliEntry =
+  typeof process !== "undefined" &&
+  Array.isArray(process.argv) &&
+  (process.argv[1]?.endsWith("import-leads.ts") ||
+    process.argv[1]?.endsWith("import-leads.js"));
+
+if (isCliEntry) {
+  importLeads()
+    .then((summary) => {
+      console.log(JSON.stringify(summary));
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+}
