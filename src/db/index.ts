@@ -14,16 +14,31 @@ async function initDatabase(): Promise<DbInstance> {
   const databaseUrl = process.env.DATABASE_URL?.trim();
 
   if (databaseUrl) {
+    const isLocalDb =
+      databaseUrl.includes("localhost") ||
+      databaseUrl.includes("127.0.0.1") ||
+      databaseUrl.includes("sslmode=disable");
+
     // prepare: false ensures compatibility with Supabase Transaction Pooler (port 6543)
     const client = postgres(databaseUrl, {
       max: process.env.VERCEL ? 3 : 5,
       idle_timeout: 20,
       connect_timeout: 10,
       prepare: false,
+      ...(isLocalDb ? {} : { ssl: "require" }),
+      connection: {
+        statement_timeout: 15000,
+      },
     });
     const db = drizzlePg(client, { schema });
     globalForDb.__pgmitraDb = db;
     return db;
+  }
+
+  if (process.env.VERCEL) {
+    throw new Error(
+      "DATABASE_URL is not configured. Set DATABASE_URL in Vercel Project Settings -> Environment Variables (use the Supabase Transaction Pooler URL on port 6543)."
+    );
   }
 
   // Local / CI embedded real PostgreSQL via PGlite (dynamically imported so
@@ -75,7 +90,10 @@ async function initDatabase(): Promise<DbInstance> {
 export async function getDb(): Promise<DbInstance> {
   if (globalForDb.__pgmitraDb) return globalForDb.__pgmitraDb;
   if (!globalForDb.__pgmitraInitPromise) {
-    globalForDb.__pgmitraInitPromise = initDatabase();
+    globalForDb.__pgmitraInitPromise = initDatabase().catch((err) => {
+      globalForDb.__pgmitraInitPromise = undefined;
+      throw err;
+    });
   }
   return globalForDb.__pgmitraInitPromise;
 }
