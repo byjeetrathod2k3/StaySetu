@@ -19,10 +19,11 @@ async function initDatabase(): Promise<DbInstance> {
       databaseUrl.includes("127.0.0.1") ||
       databaseUrl.includes("sslmode=disable");
 
-    // prepare: false ensures compatibility with Supabase Transaction Pooler (port 6543)
+    // prepare: false ensures compatibility with Supabase Transaction Pooler (port 6543).
+    // Keep max: 1 & short idle_timeout on Vercel serverless so concurrent lambdas don't exhaust Supabase Session Mode (pool_size: 15).
     const client = postgres(databaseUrl, {
-      max: process.env.VERCEL ? 3 : 5,
-      idle_timeout: 20,
+      max: process.env.VERCEL ? 1 : 5,
+      idle_timeout: process.env.VERCEL ? 5 : 20,
       connect_timeout: 10,
       prepare: false,
       ...(isLocalDb ? {} : { ssl: "require" }),
