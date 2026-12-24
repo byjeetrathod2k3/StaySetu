@@ -41,14 +41,14 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [recentProps, localities, landmarks, articles, adConfig] =
-    await Promise.all([
-      searchProperties({ limit: 6, sort: "relevant" }),
-      getAllLocalities(),
-      getAllLandmarks(),
-      getPublishedArticles(),
-      getAdConfig(),
-    ]);
+  // Run in two stages to avoid opening 11+ concurrent DB connections on serverless poolers
+  const recentProps = await searchProperties({ limit: 6, sort: "relevant" });
+  const [localities, landmarks, articles, adConfig] = await Promise.all([
+    getAllLocalities(),
+    getAllLandmarks(),
+    getPublishedArticles(),
+    getAdConfig(),
+  ]);
 
   const popularLocalities = localities.filter((l) => l.isPopular).slice(0, 8);
   const colleges = landmarks

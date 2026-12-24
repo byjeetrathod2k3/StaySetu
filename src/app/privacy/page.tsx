@@ -36,9 +36,20 @@ export default function PrivacyPage() {
           </Link>
           .
         </p>
-        <p>
-          <strong>Grievance Officer:</strong> {BRAND_CONFIG.grievanceEmail}
-        </p>
+        {BRAND_CONFIG.grievanceEmail ? (
+          <p>
+            <strong>Grievance Officer:</strong> {BRAND_CONFIG.grievanceEmail}
+          </p>
+        ) : (
+          <p>
+            <strong>Grievance &amp; Data Rights Requests:</strong> Submit a
+            request directly through your{" "}
+            <Link href="/dashboard" className="text-[#c2410c] underline">
+              User Dashboard
+            </Link>
+            .
+          </p>
+        )}
       </div>
     </div>
   );

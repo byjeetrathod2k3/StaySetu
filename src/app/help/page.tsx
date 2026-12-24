@@ -30,13 +30,33 @@ export default function HelpPage() {
           </p>
         </div>
         <div>
-          <h2 className="font-bold text-[#1c1917]">Contact &amp; Grievance Support</h2>
-          <p className="mt-1">
-            General support: <strong>{BRAND_CONFIG.contactEmail}</strong>
-            <br />
-            Privacy / DPDP Grievance Officer:{" "}
-            <strong>{BRAND_CONFIG.grievanceEmail}</strong>
-          </p>
+          <h2 className="font-bold text-[#1c1917]">Support &amp; Grievance Requests</h2>
+          {BRAND_CONFIG.contactEmail || BRAND_CONFIG.grievanceEmail ? (
+            <p className="mt-1">
+              {BRAND_CONFIG.contactEmail ? (
+                <>
+                  General support: <strong>{BRAND_CONFIG.contactEmail}</strong>
+                  <br />
+                </>
+              ) : null}
+              {BRAND_CONFIG.grievanceEmail ? (
+                <>
+                  Privacy / DPDP Grievance Officer:{" "}
+                  <strong>{BRAND_CONFIG.grievanceEmail}</strong>
+                </>
+              ) : null}
+            </p>
+          ) : (
+            <p className="mt-1">
+              Use the &ldquo;Report incorrect details&rdquo; button on any
+              property page to flag inaccurate listings, or submit a data rights
+              or grievance request from your{" "}
+              <Link href="/dashboard" className="text-[#c2410c] underline">
+                User Dashboard
+              </Link>
+              .
+            </p>
+          )}
         </div>
       </div>
     </div>

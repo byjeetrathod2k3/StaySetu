@@ -83,13 +83,17 @@ export default async function RootLayout({
     url: BRAND_CONFIG.siteUrl,
     logo: `${BRAND_CONFIG.siteUrl}/brand/logo-mark.svg`,
     slogan: BRAND_CONFIG.tagline,
-    contactPoint: {
-      "@type": "ContactPoint",
-      email: BRAND_CONFIG.contactEmail,
-      contactType: "customer support",
-      areaServed: "IN",
-      availableLanguage: ["English", "Gujarati", "Hindi"],
-    },
+    ...(BRAND_CONFIG.contactEmail
+      ? {
+          contactPoint: {
+            "@type": "ContactPoint",
+            email: BRAND_CONFIG.contactEmail,
+            contactType: "customer support",
+            areaServed: "IN",
+            availableLanguage: ["English", "Gujarati", "Hindi"],
+          },
+        }
+      : {}),
   };
 
   const websiteJsonLd = {

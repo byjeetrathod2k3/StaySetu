@@ -53,9 +53,13 @@ export async function GET() {
     `- [Privacy Policy](${base}/privacy): DPDP Act aligned privacy notice.`,
     `- [Terms of Service](${base}/terms): Platform terms and conditions.`,
     "",
-    "## Contact",
-    `- Email: ${BRAND_CONFIG.contactEmail}`,
-    `- Grievance Officer: ${BRAND_CONFIG.grievanceEmail}`,
+    "## Support",
+    ...(BRAND_CONFIG.contactEmail ? [`- Email: ${BRAND_CONFIG.contactEmail}`] : []),
+    ...(BRAND_CONFIG.grievanceEmail
+      ? [`- Grievance Officer: ${BRAND_CONFIG.grievanceEmail}`]
+      : []),
+    `- [Help Centre](${base}/help): Report listing issues or submit a support request.`,
+    `- [User Dashboard](${base}/dashboard): Submit data rights or grievance requests.`,
   ];
 
   return new NextResponse(lines.join("\n"), {

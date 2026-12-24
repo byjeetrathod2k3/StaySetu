@@ -5,8 +5,8 @@ export const BRAND_CONFIG = {
     "StaySetu helps students, working professionals, and property owners in Ahmedabad discover PGs, hostels, co-living spaces, rooms, and compatible roommates with zero brokerage.",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
   defaultCitySlug: process.env.NEXT_PUBLIC_DEFAULT_CITY || "ahmedabad",
-  contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "hello@staysetu.example",
-  grievanceEmail: process.env.NEXT_PUBLIC_GRIEVANCE_EMAIL || "privacy@staysetu.example",
+  contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "",
+  grievanceEmail: process.env.NEXT_PUBLIC_GRIEVANCE_EMAIL || "",
   colors: {
     primary: "#40243B",
     accent: "#DCE78A",
