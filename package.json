@@ -4,9 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "tsx src/db/seed-on-build.ts && next build",
     "start": "next start",
-    "build:cf": "opennextjs-cloudflare build",
+    "build:cf": "tsx src/db/seed-on-build.ts && opennextjs-cloudflare build",
     "deploy:cf": "opennextjs-cloudflare deploy",
     "preview:cf": "opennextjs-cloudflare preview",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
@@ -14,7 +14,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "db:seed": "tsx src/db/seed.ts"
+    "db:seed": "tsx src/db/seed.ts",
+    "db:seed:build": "tsx src/db/seed-on-build.ts",
+    "db:import-leads": "tsx src/db/import-leads.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
@@ -24,6 +26,7 @@
     "@radix-ui/react-switch": "^1.4.6",
     "@radix-ui/react-tabs": "^1.2.6",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/speed-insights": "^2.1.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
     "leaflet": "^1.9.4",
@@ -42,7 +45,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^10",
+    "eslint": "^9",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
@@ -50,5 +53,9 @@
     "vite": "^8.4.4",
     "vitest": "^5.1.2",
     "wrangler": "^4.177.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261217.1": true
   }
 }

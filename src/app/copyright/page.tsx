@@ -5,7 +5,7 @@ import { BRAND_CONFIG } from "@/config/brand";
 export const metadata: Metadata = {
   title: "Copyright, IP & Content Removal Policy",
   description:
-    "Intellectual property, data source licensing, open-source attribution, and content takedown procedures on StaySetu.",
+    "Intellectual property, third-party attribution, and content takedown procedures on StaySetu.",
   alternates: { canonical: "/copyright" },
 };
 
@@ -23,11 +23,10 @@ export default function CopyrightPage() {
         <div className="mt-6 space-y-5 text-sm leading-relaxed text-[#6A5864]">
           <section>
             <h2 className="text-base font-bold text-[#40243B]">
-              1. Platform Licensing &amp; Original Assets
+              1. Platform Assets &amp; Attribution
             </h2>
             <p className="mt-1">
-              StaySetu&apos;s source code is released under the MIT License. All
-              StaySetu brand marks, logos, and &ldquo;No property photo
+              All StaySetu brand marks, logos, and &ldquo;No property photo
               available&rdquo; placeholder illustrations are original StaySetu
               visual assets. Map data is powered by OpenStreetMap contributors
               (ODbL) via Leaflet (BSD-2-Clause).
@@ -55,14 +54,19 @@ export default function CopyrightPage() {
             <p className="mt-1">
               If you believe a listing, photograph, or contact detail infringes
               your copyright or was listed without authorization, you can report
-              it directly from the property page or contact our Grievance Officer
-              at{" "}
-              <a
-                href={`mailto:${BRAND_CONFIG.contactEmail}`}
-                className="font-semibold text-[#40243B] underline"
-              >
-                {BRAND_CONFIG.contactEmail}
-              </a>
+              it directly from the property page
+              {BRAND_CONFIG.contactEmail ? (
+                <>
+                  {" "}
+                  or contact our Grievance Officer at{" "}
+                  <a
+                    href={`mailto:${BRAND_CONFIG.contactEmail}`}
+                    className="font-semibold text-[#40243B] underline"
+                  >
+                    {BRAND_CONFIG.contactEmail}
+                  </a>
+                </>
+              ) : null}
               . Validated requests are logged in our governance queue and acted
               on promptly.
             </p>

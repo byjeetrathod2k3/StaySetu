@@ -19,8 +19,7 @@ export function SiteFooter() {
               for students and working professionals in Ahmedabad, Gujarat.
             </p>
             <p className="mt-3 text-xs text-[#DCE78A]">
-              Open-source platform (MIT License). Directory listings await owner
-              verification.
+              Directory listings await owner verification.
             </p>
           </div>
 
@@ -74,7 +73,15 @@ export function SiteFooter() {
 
         <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-white/15 pt-6 text-xs text-[#D9E4F2] sm:flex-row sm:items-center">
           <p>© {new Date().getFullYear()} {BRAND_CONFIG.name}. {BRAND_CONFIG.tagline}</p>
-          <p>Contact: {BRAND_CONFIG.contactEmail}</p>
+          {BRAND_CONFIG.contactEmail ? (
+            <p>Contact: {BRAND_CONFIG.contactEmail}</p>
+          ) : (
+            <p>
+              <Link href="/help" className="hover:text-[#DCE78A]">
+                Help Centre &amp; Report an Issue
+              </Link>
+            </p>
+          )}
         </div>
       </div>
     </footer>

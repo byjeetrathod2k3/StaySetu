@@ -8,6 +8,7 @@ import { ConsentProvider } from "@/components/providers/ConsentProvider";
 import { LanguageProvider } from "@/components/providers/LanguageProvider";
 import { AppChrome } from "@/components/layout/AppChrome";
 import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -83,13 +84,17 @@ export default async function RootLayout({
     url: BRAND_CONFIG.siteUrl,
     logo: `${BRAND_CONFIG.siteUrl}/brand/logo-mark.svg`,
     slogan: BRAND_CONFIG.tagline,
-    contactPoint: {
-      "@type": "ContactPoint",
-      email: BRAND_CONFIG.contactEmail,
-      contactType: "customer support",
-      areaServed: "IN",
-      availableLanguage: ["English", "Gujarati", "Hindi"],
-    },
+    ...(BRAND_CONFIG.contactEmail
+      ? {
+          contactPoint: {
+            "@type": "ContactPoint",
+            email: BRAND_CONFIG.contactEmail,
+            contactType: "customer support",
+            areaServed: "IN",
+            availableLanguage: ["English", "Gujarati", "Hindi"],
+          },
+        }
+      : {}),
   };
 
   const websiteJsonLd = {
@@ -134,6 +139,7 @@ export default async function RootLayout({
           </LanguageProvider>
         </ConsentProvider>
         <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

@@ -5,7 +5,7 @@ import { BRAND_CONFIG } from "@/config/brand";
 
 export const metadata: Metadata = {
   title: `About ${BRAND_CONFIG.name}`,
-  description: `Learn about ${BRAND_CONFIG.name}'s zero-brokerage, open-source mission for Ahmedabad students and professionals.`,
+  description: `Learn about ${BRAND_CONFIG.name}'s zero-brokerage mission for Ahmedabad students and professionals.`,
   alternates: { canonical: "/about" },
 };
 
@@ -16,7 +16,7 @@ export default function AboutPage() {
         About {BRAND_CONFIG.name}
       </h1>
       <p className="text-base leading-relaxed text-[#57534e]">
-        {BRAND_CONFIG.name} is an open-source, community-first accommodation
+        {BRAND_CONFIG.name} is a community-first accommodation
         discovery platform built for Ahmedabad, Gujarat. Our mission is simple:
         help students, working professionals, and property owners connect
         directly without brokerage, paywalls, or spam.
@@ -28,7 +28,6 @@ export default function AboutPage() {
           <li>Zero brokerage, zero booking commissions, zero subscriptions.</li>
           <li>Clear separation of Demo Listings and genuine owner listings.</li>
           <li>Explicit owner consent before displaying phone or WhatsApp numbers.</li>
-          <li>MIT-licensed open-source codebase.</li>
         </ul>
       </div>
       <div className="flex gap-4 text-sm font-semibold text-[#c2410c]">

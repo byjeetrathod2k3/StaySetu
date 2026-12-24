@@ -16,8 +16,9 @@ async function initDatabase(): Promise<DbInstance> {
   if (databaseUrl) {
     // prepare: false ensures compatibility with Supabase Transaction Pooler (port 6543)
     const client = postgres(databaseUrl, {
-      max: 10,
+      max: process.env.VERCEL ? 3 : 5,
       idle_timeout: 20,
+      connect_timeout: 10,
       prepare: false,
     });
     const db = drizzlePg(client, { schema });
