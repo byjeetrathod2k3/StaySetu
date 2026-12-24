@@ -159,7 +159,12 @@ export const properties = pgTable("properties", {
   images: text("images").notNull().default("[]"),
   contactConsent: boolean("contact_consent").notNull().default(false),
   contactPhone: text("contact_phone"),
+  contactEmail: text("contact_email"),
   whatsappNumber: text("whatsapp_number"),
+  externalId: text("external_id"),
+  leadSource: text("lead_source"),
+  stateName: text("state_name"),
+  importBatchId: text("import_batch_id"),
   availableFrom: timestamp("available_from", { withTimezone: true }).defaultNow(),
   totalBeds: integer("total_beds").notNull().default(0),
   availableBeds: integer("available_beds").notNull().default(0),
@@ -365,11 +370,59 @@ export const dataImports = pgTable("data_imports", {
     onDelete: "set null",
   }),
   filename: text("filename").notNull(),
+  sheetName: text("sheet_name"),
+  importMode: text("import_mode").notNull().default("insert_only"),
   totalRows: integer("total_rows").notNull().default(0),
   importedRows: integer("imported_rows").notNull().default(0),
+  updatedRows: integer("updated_rows").notNull().default(0),
   skippedRows: integer("skipped_rows").notNull().default(0),
+  failedRows: integer("failed_rows").notNull().default(0),
+  mappingConfig: text("mapping_config"),
+  migrationStatus: text("migration_status").notNull().default("verified"),
+  errorSummary: text("error_summary"),
   status: text("status").notNull().default("completed"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+});
+
+export const importMappingTemplates = pgTable("import_mapping_templates", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  sheetPattern: text("sheet_pattern"),
+  mappingJson: text("mapping_json").notNull(),
+  defaultMode: text("default_mode").notNull().default("insert_only"),
+  createdBy: text("created_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const importRowErrors = pgTable("import_row_errors", {
+  id: text("id").primaryKey(),
+  importId: text("import_id")
+    .notNull()
+    .references(() => dataImports.id, { onDelete: "cascade" }),
+  rowNumber: integer("row_number").notNull(),
+  rawDataJson: text("raw_data_json").notNull(),
+  errorCode: text("error_code").notNull(),
+  errorMessage: text("error_message").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const schemaMigrationRuns = pgTable("schema_migration_runs", {
+  id: text("id").primaryKey(),
+  migrationName: text("migration_name").notNull(),
+  checksum: text("checksum").notNull(),
+  status: text("status").notNull().default("completed"),
+  appliedSql: text("applied_sql"),
+  reportJson: text("report_json"),
+  executedBy: text("executed_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
 });
 
 export const auditLogs = pgTable("audit_logs", {

@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AdminGovernancePanel } from "@/components/admin/AdminGovernancePanel";
+import { ExcelImportDashboard } from "@/components/admin/ExcelImportDashboard";
 import { PropertyPhotoManager } from "@/components/owner/PropertyPhotoManager";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -148,10 +149,6 @@ export function AdminPortalClient({
   const [redirects, setRedirects] = useState(initialRedirects);
   const [globalAds, setGlobalAds] = useState(initialGlobalAds);
   const [publisherId, setPublisherId] = useState(initialPublisherId);
-  const [csvText, setCsvText] = useState(
-    "title,locality_slug,property_type,gender_policy,min_rent,pin_code,address_line\n"
-  );
-  const [importResult, setImportResult] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [editingProp, setEditingProp] = useState<AdminProperty | null>(null);
   const [savingProp, setSavingProp] = useState(false);
@@ -345,27 +342,6 @@ export function AdminPortalClient({
       setPlacements((prev) =>
         prev.map((p) => (p.id === slotId ? { ...p, isEnabled } : p))
       );
-    }
-  }
-
-  async function handleCsvImport(e: React.FormEvent) {
-    e.preventDefault();
-    const res = await fetch("/api/admin/imports", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        csvText,
-        sourceName: "Admin Authorized CSV Import",
-        license: "Owner Authorized",
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      setImportResult(
-        `Imported ${data.importedRows} rows (${data.skippedRows} skipped) into Pending Review.`
-      );
-    } else {
-      setImportResult(data.error || "Import failed");
     }
   }
 
@@ -898,30 +874,7 @@ export function AdminPortalClient({
           )}
 
           {/* Data Imports */}
-          {section === "imports" && (
-            <section className="rounded-xl border border-[#E7E0D7] bg-white p-6 space-y-3">
-              <h2 className="text-lg font-bold text-[#40243B]">
-                Authorized CSV Data Import
-              </h2>
-              <p className="text-xs text-[#6A5864]">
-                Imported rows enter Pending Review with source provenance &amp; duplicate checking.
-              </p>
-              <form onSubmit={handleCsvImport} className="space-y-3">
-                <Textarea
-                  rows={5}
-                  value={csvText}
-                  onChange={(e) => setCsvText(e.target.value)}
-                  className="font-mono text-xs"
-                />
-                <Button type="submit" size="sm">
-                  Import CSV Rows
-                </Button>
-                {importResult && (
-                  <p className="text-xs font-medium text-[#126859]">{importResult}</p>
-                )}
-              </form>
-            </section>
-          )}
+          {section === "imports" && <ExcelImportDashboard />}
 
           {/* Content & SEO */}
           {section === "seo" && (

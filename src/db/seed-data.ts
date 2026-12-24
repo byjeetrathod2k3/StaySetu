@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
 import { generateToken, hashPassword } from "../lib/crypto";
 import { importLeads } from "./import-leads";
+import { seedSecureAdminCredentials } from "./seed-admin";
 
 export async function seedDatabase(
   db: PostgresJsDatabase<typeof schema>
@@ -694,45 +694,7 @@ export async function seedDatabase(
     !isProd &&
     (process.env.NODE_ENV === "test" || process.env.SEED_DEMO_DATA === "true");
 
-  const existingAdmin = await db
-    .select({ id: schema.users.id })
-    .from(schema.users)
-    .where(eq(schema.users.id, "usr_admin"))
-    .limit(1);
-
-  if (existingAdmin.length === 0) {
-    const adminEmail =
-      process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase() || "admin@pgmitra.local";
-    const seedAdminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
-    if (isProd && seedAdminPassword && seedAdminPassword.length < 12) {
-      throw new Error(
-        "SEED_ADMIN_PASSWORD must be at least 12 characters when provided in production."
-      );
-    }
-    if (isProd && !seedAdminPassword) {
-      console.warn(
-        "[seed] SEED_ADMIN_PASSWORD not set; creating usr_admin with a random locked password."
-      );
-    }
-    const adminPasswordHash = hashPassword(
-      seedAdminPassword || generateToken(32)
-    );
-
-    await db
-      .insert(schema.users)
-      .values([
-        {
-          id: "usr_admin",
-          email: adminEmail,
-          passwordHash: adminPasswordHash,
-          name: "StaySetu Admin",
-          role: "admin",
-          occupation: "Platform Moderator",
-          dpdpConsentAt: new Date(),
-        },
-      ])
-      .onConflictDoNothing();
-  }
+  await seedSecureAdminCredentials(db);
 
   if (includeDemoData) {
     const demoPassword =

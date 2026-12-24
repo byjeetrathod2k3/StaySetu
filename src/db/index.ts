@@ -2,7 +2,7 @@ import { drizzle as drizzlePg } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
 
-type DbInstance = ReturnType<typeof drizzlePg<typeof schema>>;
+export type DbInstance = ReturnType<typeof drizzlePg<typeof schema>>;
 
 const globalForDb = globalThis as unknown as {
   __pgmitraDb?: DbInstance;

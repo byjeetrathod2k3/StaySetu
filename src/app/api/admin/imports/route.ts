@@ -1,126 +1,260 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { desc } from "drizzle-orm";
+import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
-import { newId } from "@/lib/crypto";
-import { slugify } from "@/lib/utils";
+import {
+  parseWorkbookBuffer,
+  validateSpreadsheetUpload,
+} from "@/lib/excel-import/parser";
+import {
+  executeLeadImport,
+  previewLeadImport,
+} from "@/lib/excel-import/importer";
+import {
+  DB_LEAD_FIELDS,
+  type ColumnMapping,
+  type ImportMode,
+} from "@/lib/excel-import/types";
 
-// Admin CSV Bulk Import with Source Attribution & Duplicate Prevention
-export async function POST(req: NextRequest) {
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQUESTS = 40;
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(userId: string): boolean {
+  const now = Date.now();
+  const entry = rateBuckets.get(userId);
+  if (!entry || now > entry.resetAt) {
+    rateBuckets.set(userId, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= RATE_MAX_REQUESTS) {
+    return false;
+  }
+  entry.count++;
+  return true;
+}
+
+const jsonActionSchema = z.object({
+  action: z.enum(["preview", "execute"]).optional(),
+  csvText: z.string().optional(),
+  filename: z.string().trim().min(1).max(200).optional(),
+  sheetName: z.string().trim().max(120).optional(),
+  sourceName: z.string().trim().min(2).max(120).default("Admin Excel/CSV Import"),
+  license: z.string().trim().max(120).optional(),
+  mode: z.enum(["insert_only", "update_existing", "insert_or_update"]).default("insert_only"),
+  mapping: z.record(z.string(), z.string()).optional(),
+  rows: z.array(z.record(z.string(), z.unknown())).max(10000).optional(),
+});
+
+export async function GET() {
   const user = await getCurrentUser();
-  if (!user || !hasPermission(user.roles, "admin:imports")) {
-    return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!hasPermission(user.roles, "admin:imports")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   try {
-    const { csvText, sourceName, license, filename } = await req.json();
-    if (!csvText || typeof csvText !== "string") {
-      return NextResponse.json({ error: "CSV text is required" }, { status: 400 });
-    }
-
     const db = await getDb();
-    const sourceId = newId("src");
-    await db.insert(schema.dataSources).values({
-      id: sourceId,
-      name: (sourceName || "Admin Authorized CSV Import").slice(0, 120),
-      sourceType: "csv_import",
-      license: (license || "Owner Authorized").slice(0, 80),
-      attribution: `Imported by ${user.name}`,
-      isAuthorized: true,
-    });
+    const history = await db
+      .select()
+      .from(schema.dataImports)
+      .orderBy(desc(schema.dataImports.createdAt))
+      .limit(50);
 
-    const lines = csvText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length < 2) {
-      return NextResponse.json(
-        { error: "CSV must include header row and at least 1 data row" },
-        { status: 400 }
-      );
-    }
-
-    const localities = await db.select().from(schema.localities);
-    const locBySlug = new Map(localities.map((l) => [l.slug.toLowerCase(), l]));
-
-    let importedRows = 0;
-    let skippedRows = 0;
-
-    // Expected columns: title,locality_slug,property_type,gender_policy,min_rent,pin_code,address_line
-    for (let i = 1; i < lines.length; i++) {
-      const cols = lines[i].split(",").map((c) => c.trim());
-      const [title, localitySlug, propertyType, genderPolicy, rentStr, pinCode, addressLine] = cols;
-      const loc = locBySlug.get((localitySlug || "").toLowerCase());
-      const minRent = Number(rentStr);
-      if (!title || !loc || Number.isNaN(minRent) || minRent < 1500) {
-        skippedRows++;
-        continue;
+    const stats = history.reduce(
+      (acc, item) => {
+        acc.totalFiles += 1;
+        acc.totalProcessed += item.totalRows || 0;
+        acc.importedRows += item.importedRows || 0;
+        acc.updatedRows += item.updatedRows || 0;
+        acc.skippedRows += item.skippedRows || 0;
+        acc.failedRows += item.failedRows || 0;
+        if (item.status === "processing" || item.status === "pending") {
+          acc.pendingImports += 1;
+        }
+        return acc;
+      },
+      {
+        totalFiles: 0,
+        totalProcessed: 0,
+        importedRows: 0,
+        updatedRows: 0,
+        skippedRows: 0,
+        failedRows: 0,
+        pendingImports: 0,
       }
-
-      const existing = await db
-        .select({ id: schema.properties.id })
-        .from(schema.properties)
-        .where(eq(schema.properties.title, title))
-        .limit(1);
-      if (existing.length > 0) {
-        skippedRows++;
-        continue;
-      }
-
-      const id = newId("prop");
-      await db.insert(schema.properties).values({
-        id,
-        slug: `${slugify(title)}-${loc.slug}-${id.slice(-4)}`,
-        ownerId: user.id,
-        cityId: loc.cityId,
-        localityId: loc.id,
-        sourceId,
-        title,
-        description: `Imported authorized accommodation listing in ${loc.name}, Ahmedabad.`,
-        propertyType: ["pg", "hostel", "coliving", "private_room", "shared_apartment"].includes(propertyType)
-          ? propertyType
-          : "pg",
-        genderPolicy: ["boys", "girls", "unisex"].includes(genderPolicy) ? genderPolicy : "unisex",
-        listingBy: "owner",
-        addressLine: addressLine || `${loc.name}, Ahmedabad`,
-        pinCode: /^\d{6}$/.test(pinCode || "") ? pinCode : "380009",
-        lat: loc.lat,
-        lng: loc.lng,
-        minRent,
-        maxRent: minRent,
-        securityDeposit: minRent,
-        images: JSON.stringify(["/images/rooms/pg-double.svg"]),
-        totalBeds: 10,
-        availableBeds: 2,
-        status: "pending_review",
-        verificationStatus: "unverified",
-        isDemo: false,
-      });
-      importedRows++;
-    }
-
-    const importId = newId("imp");
-    await db.insert(schema.dataImports).values({
-      id: importId,
-      sourceId,
-      uploadedBy: user.id,
-      filename: filename || "import.csv",
-      totalRows: lines.length - 1,
-      importedRows,
-      skippedRows,
-      status: "completed",
-    });
+    );
 
     return NextResponse.json({
-      ok: true,
-      importId,
-      totalRows: lines.length - 1,
-      importedRows,
-      skippedRows,
+      stats,
+      history,
+      fields: DB_LEAD_FIELDS.map((f) => ({
+        key: f.key,
+        label: f.label,
+        required: f.required,
+        dataType: f.dataType,
+      })),
     });
-  } catch (error) {
-    console.error("CSV import error:", error);
-    return NextResponse.json({ error: "Import failed" }, { status: 500 });
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to load import history." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!hasPermission(user.roles, "admin:imports")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (!checkRateLimit(user.id)) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a minute before retrying." },
+      { status: 429 }
+    );
+  }
+
+  try {
+    const contentType = request.headers.get("content-type") || "";
+    const db = await getDb();
+
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      const file = formData.get("file");
+      if (!(file instanceof File)) {
+        return NextResponse.json({ error: "Spreadsheet file is required." }, { status: 400 });
+      }
+
+      const check = validateSpreadsheetUpload(file.name, file.type, file.size);
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
+
+      const action = String(formData.get("action") || "parse");
+      const sheetName = formData.get("sheetName") ? String(formData.get("sheetName")) : undefined;
+      const modeRaw = String(formData.get("mode") || "insert_only");
+      const mode: ImportMode =
+        modeRaw === "update_existing" || modeRaw === "insert_or_update"
+          ? modeRaw
+          : "insert_only";
+      const sourceName = String(formData.get("sourceName") || "Admin Excel/CSV Import");
+      const license = String(formData.get("license") || "Admin-Authorized Import");
+
+      let mapping: ColumnMapping | undefined;
+      const mappingJson = formData.get("mappingJson");
+      if (typeof mappingJson === "string" && mappingJson.trim()) {
+        try {
+          mapping = JSON.parse(mappingJson) as ColumnMapping;
+        } catch {
+          return NextResponse.json({ error: "Invalid mappingJson format." }, { status: 400 });
+        }
+      }
+
+      const arrayBuf = await file.arrayBuffer();
+      const buffer = Buffer.from(arrayBuf);
+      const parsed = parseWorkbookBuffer(buffer, file.name, sheetName, mapping);
+      const activeMapping = mapping || parsed.suggestedMapping;
+
+      if (action === "parse") {
+        const preview = await previewLeadImport(db, parsed.rows, activeMapping, mode);
+        return NextResponse.json({
+          parsed: {
+            filename: parsed.filename,
+            sheetNames: parsed.sheetNames,
+            activeSheet: parsed.activeSheet,
+            totalRows: parsed.totalRows,
+            headers: parsed.headers,
+            columns: parsed.columns,
+            suggestedMapping: activeMapping,
+            missingRecommendedFields: parsed.missingRecommendedFields,
+            unmappedColumns: parsed.unmappedColumns,
+            sampleRows: parsed.rows.slice(0, 20),
+          },
+          preview,
+        });
+      }
+
+      if (action === "preview") {
+        const preview = await previewLeadImport(db, parsed.rows, activeMapping, mode);
+        return NextResponse.json({ preview });
+      }
+
+      if (action === "execute") {
+        const result = await executeLeadImport(db, {
+          filename: parsed.filename,
+          sheetName: parsed.activeSheet,
+          sourceName,
+          license,
+          uploadedBy: user.id,
+          mode,
+          mapping: activeMapping,
+          rows: parsed.rows,
+        });
+        return NextResponse.json(result);
+      }
+
+      return NextResponse.json({ error: "Unsupported action." }, { status: 400 });
+    }
+
+    // JSON payload (re-preview or legacy csvText support)
+    const body = await request.json();
+    const parsedBody = jsonActionSchema.safeParse(body);
+    if (!parsedBody.success) {
+      return NextResponse.json({ error: "Invalid import payload." }, { status: 400 });
+    }
+
+    const { action, csvText, filename, sheetName, sourceName, license, mode, mapping, rows } =
+      parsedBody.data;
+
+    let targetRows = rows;
+    let targetMapping = (mapping as ColumnMapping | undefined) || {};
+    let targetFilename = filename || "admin-import.csv";
+
+    if (csvText && !targetRows) {
+      const parsedCsv = parseWorkbookBuffer(
+        Buffer.from(csvText, "utf-8"),
+        targetFilename,
+        undefined,
+        mapping as ColumnMapping | undefined
+      );
+      targetRows = parsedCsv.rows;
+      targetMapping = mapping ? (mapping as ColumnMapping) : parsedCsv.suggestedMapping;
+      targetFilename = parsedCsv.filename;
+    }
+
+    if (!targetRows) {
+      return NextResponse.json({ error: "No rows provided for import." }, { status: 400 });
+    }
+
+    if (action === "preview") {
+      const preview = await previewLeadImport(db, targetRows, targetMapping, mode);
+      return NextResponse.json({ preview });
+    }
+
+    const result = await executeLeadImport(db, {
+      filename: targetFilename,
+      sheetName,
+      sourceName,
+      license,
+      uploadedBy: user.id,
+      mode,
+      mapping: targetMapping,
+      rows: targetRows,
+    });
+    return NextResponse.json(result);
+  } catch (err) {
+    const safeMsg =
+      err instanceof Error && !/postgres|database_url|password|secret/i.test(err.message)
+        ? err.message
+        : "Import processing failed.";
+    return NextResponse.json({ error: safeMsg }, { status: 500 });
   }
 }

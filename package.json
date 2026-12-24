@@ -4,9 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "tsx src/db/seed-on-build.ts && next build",
+    "build": "next build",
     "start": "next start",
-    "build:cf": "tsx src/db/seed-on-build.ts && opennextjs-cloudflare build",
+    "build:cf": "opennextjs-cloudflare build",
     "deploy:cf": "opennextjs-cloudflare deploy",
     "preview:cf": "opennextjs-cloudflare preview",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
@@ -15,7 +15,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "db:seed": "tsx src/db/seed.ts",
-    "db:seed:build": "tsx src/db/seed-on-build.ts",
+    "db:seed:admin": "tsx src/db/seed-admin.ts",
     "db:import-leads": "tsx src/db/import-leads.ts"
   },
   "dependencies": {
@@ -36,6 +36,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "^3.7.3",
+    "xlsx": "^0.18.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
