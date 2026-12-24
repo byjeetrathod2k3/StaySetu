@@ -161,7 +161,11 @@ export default async function AhmedabadCategoryPage({
         page={result.page}
         totalPages={result.totalPages}
         localities={localities.map((l) => ({ slug: l.slug, name: l.name }))}
-        initialFilters={{ type: cfg.type, gender: cfg.gender }}
+        initialFilters={{
+          type: cfg.type,
+          gender: cfg.gender,
+          maxRent: cfg.maxRent ? String(cfg.maxRent) : undefined,
+        }}
         pageTitle={cfg.title}
         pageSubtitle={cfg.description}
       />

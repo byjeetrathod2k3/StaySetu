@@ -68,8 +68,12 @@ export function PropertyPhotoManager({
     setError(null);
     const trimmed = urlInput.trim();
     if (!trimmed) return;
-    if (!trimmed.startsWith("/uploads/") && !trimmed.startsWith("https://")) {
-      setError("Image URL must start with https:// or /uploads/.");
+    if (
+      !trimmed.startsWith("/uploads/") &&
+      !trimmed.startsWith("/images/") &&
+      !trimmed.startsWith("https://")
+    ) {
+      setError("Image URL must start with https://, /uploads/, or /images/.");
       return;
     }
     if (images.length >= maxPhotos) {

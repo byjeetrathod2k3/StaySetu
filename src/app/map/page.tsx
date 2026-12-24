@@ -12,9 +12,39 @@ export const metadata: Metadata = {
   alternates: { canonical: "/map" },
 };
 
-export default async function MapSearchPage() {
+export default async function MapSearchPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = await searchParams;
+  const str = (k: string) => {
+    const v = sp[k];
+    return Array.isArray(v) ? v[0] : v;
+  };
+
   const [result, localities] = await Promise.all([
-    searchProperties({ limit: 40 }),
+    searchProperties({
+      q: str("q"),
+      locality: str("locality"),
+      landmark: str("landmark"),
+      type: str("type"),
+      gender: str("gender"),
+      minRent: str("minRent") ? Number(str("minRent")) : undefined,
+      maxRent: str("maxRent") ? Number(str("maxRent")) : undefined,
+      food: str("food"),
+      furnished: str("furnished"),
+      amenities: str("amenities"),
+      sharing: str("sharing") ? Number(str("sharing")) : undefined,
+      verifiedOnly: str("verifiedOnly") === "true",
+      ownerOnly: str("ownerOnly") === "true",
+      sort: str("sort"),
+      page: str("page") ? Number(str("page")) : 1,
+      limit: 40,
+      lat: str("lat") ? Number(str("lat")) : undefined,
+      lng: str("lng") ? Number(str("lng")) : undefined,
+      radiusKm: str("radiusKm") ? Number(str("radiusKm")) : undefined,
+    }),
     getAllLocalities(),
   ]);
 
@@ -25,8 +55,27 @@ export default async function MapSearchPage() {
       page={result.page}
       totalPages={result.totalPages}
       localities={localities.map((l) => ({ slug: l.slug, name: l.name }))}
-      initialFilters={{}}
+      initialFilters={{
+        q: str("q"),
+        locality: str("locality"),
+        landmark: str("landmark"),
+        type: str("type"),
+        gender: str("gender"),
+        minRent: str("minRent"),
+        maxRent: str("maxRent"),
+        food: str("food"),
+        sharing: str("sharing"),
+        furnished: str("furnished"),
+        amenities: str("amenities"),
+        sort: str("sort"),
+        verifiedOnly: str("verifiedOnly"),
+        ownerOnly: str("ownerOnly"),
+        lat: str("lat"),
+        lng: str("lng"),
+        radiusKm: str("radiusKm"),
+      }}
       defaultMapView={true}
+      basePath="/map"
       pageTitle="Map Search — Ahmedabad Stays"
       pageSubtitle="Click any pin to preview rent and open the listing."
     />

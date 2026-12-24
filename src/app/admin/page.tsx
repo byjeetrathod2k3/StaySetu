@@ -43,6 +43,7 @@ export default async function AdminPage() {
       inqRes,
       anaRes,
       locRes,
+      amRes,
     ] = await Promise.all([
       sb
         .from("properties")
@@ -77,7 +78,8 @@ export default async function AdminPage() {
         .limit(200),
       sb.from("inquiries").select("id", { count: "exact", head: true }),
       sb.from("analytics_events").select("id", { count: "exact", head: true }),
-      sb.from("localities").select("id, name"),
+      sb.from("localities").select("id, name").order("name", { ascending: true }),
+      sb.from("amenities").select("id, name").order("name", { ascending: true }),
     ]);
 
     const locMap = new Map(
@@ -174,6 +176,14 @@ export default async function AdminPage() {
         initialPublisherId={settingMap.get("adsense_publisher_id") || ""}
         inquiriesCount={inqRes.count ?? 0}
         analyticsCount={anaRes.count ?? 0}
+        localities={(locRes.data || []).map((l) => ({
+          id: String(l.id),
+          name: String(l.name),
+        }))}
+        amenities={(amRes.data || []).map((a) => ({
+          id: String(a.id),
+          name: String(a.name),
+        }))}
       />
     );
   }
@@ -190,6 +200,7 @@ export default async function AdminPage() {
     inquiriesRows,
     analyticsRows,
     localityRows,
+    amenityRows,
   ] = await Promise.all([
     db.select().from(schema.properties).orderBy(desc(schema.properties.updatedAt)),
     db
@@ -212,6 +223,7 @@ export default async function AdminPage() {
     db.select({ id: schema.inquiries.id }).from(schema.inquiries),
     db.select({ id: schema.analyticsEvents.id }).from(schema.analyticsEvents),
     db.select({ id: schema.localities.id, name: schema.localities.name }).from(schema.localities),
+    db.select({ id: schema.amenities.id, name: schema.amenities.name }).from(schema.amenities),
   ]);
 
   const locMap = new Map(localityRows.map((l) => [l.id, l.name]));
@@ -278,6 +290,8 @@ export default async function AdminPage() {
       initialPublisherId={settingMap.get("adsense_publisher_id") || ""}
       inquiriesCount={inquiriesRows.length}
       analyticsCount={analyticsRows.length}
+      localities={localityRows}
+      amenities={amenityRows}
     />
   );
 }

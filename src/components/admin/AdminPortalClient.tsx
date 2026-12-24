@@ -16,6 +16,7 @@ import {
   Megaphone,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -123,6 +124,8 @@ export function AdminPortalClient({
   initialPublisherId,
   inquiriesCount,
   analyticsCount,
+  localities = [],
+  amenities = [],
 }: {
   initialProperties: AdminProperty[];
   initialUsers: AdminUser[];
@@ -134,6 +137,8 @@ export function AdminPortalClient({
   initialPublisherId: string;
   inquiriesCount: number;
   analyticsCount: number;
+  localities?: { id: string; name: string }[];
+  amenities?: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [section, setSection] = useState<AdminSection>("overview");
@@ -152,6 +157,37 @@ export function AdminPortalClient({
   const [msg, setMsg] = useState<string | null>(null);
   const [editingProp, setEditingProp] = useState<AdminProperty | null>(null);
   const [savingProp, setSavingProp] = useState(false);
+  const [addingProp, setAddingProp] = useState(false);
+  const [creatingProp, setCreatingProp] = useState(false);
+  const [createPropError, setCreatePropError] = useState<string | null>(null);
+  const [newProp, setNewProp] = useState({
+    title: "",
+    description: "",
+    propertyType: "pg" as "pg" | "hostel" | "coliving" | "private_room" | "shared_apartment",
+    genderPolicy: "boys" as "boys" | "girls" | "unisex",
+    localityId: localities[0]?.id || "loc_navrangpura",
+    addressLine: "",
+    pinCode: "380009",
+    minRent: 7000,
+    maxRent: 16000,
+    securityDeposit: 0,
+    availableBeds: 2,
+    totalBeds: 6,
+    foodIncluded: false,
+    foodType: "veg_only" as "veg_only" | "veg_nonveg" | "none",
+    furnishedStatus: "fully_furnished" as "fully_furnished" | "semi_furnished" | "unfurnished",
+    status: "published" as "published" | "pending_review" | "draft",
+    verificationStatus: "verified" as "verified" | "pending" | "unverified",
+    contactConsent: true,
+    contactPhone: "",
+    whatsappNumber: "",
+    roomName: "Standard Sharing",
+    sharingCapacity: 2,
+    isAc: false,
+    attachedBathroom: false,
+    amenityIds: [] as string[],
+    images: [] as string[],
+  });
 
   // SEO & Content form states
   const [sourcePath, setSourcePath] = useState("");
@@ -238,6 +274,51 @@ export function AdminPortalClient({
       }
     } finally {
       setSavingProp(false);
+    }
+  }
+
+  async function handleCreateProperty(e: React.FormEvent) {
+    e.preventDefault();
+    setCreatePropError(null);
+    setCreatingProp(true);
+    try {
+      const res = await fetch("/api/admin/moderation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...newProp,
+          minRent: Number(newProp.minRent),
+          maxRent: Number(newProp.maxRent),
+          securityDeposit: Number(newProp.securityDeposit),
+          availableBeds: Number(newProp.availableBeds),
+          totalBeds: Number(newProp.totalBeds),
+          sharingCapacity: Number(newProp.sharingCapacity),
+        }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        setCreatePropError(out.error || "Failed to add property");
+        return;
+      }
+      if (out.property) {
+        setProperties((prev) => [out.property, ...prev]);
+      }
+      setMsg(`Added "${newProp.title}" (${out.property?.status || newProp.status}) to database.`);
+      setAddingProp(false);
+      setNewProp((prev) => ({
+        ...prev,
+        title: "",
+        description: "",
+        addressLine: "",
+        contactPhone: "",
+        whatsappNumber: "",
+        amenityIds: [],
+        images: [],
+      }));
+    } catch {
+      setCreatePropError("Network error while creating property.");
+    } finally {
+      setCreatingProp(false);
     }
   }
 
@@ -845,7 +926,24 @@ export function AdminPortalClient({
 
           {/* Properties & Moderation */}
           {section === "properties" && (
-            <DataTable
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-[#6A5864]">
+                  Manage, verify, edit, or directly add PG and hostel listings to the live database.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setCreatePropError(null);
+                    setAddingProp(true);
+                  }}
+                >
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Add Property
+                </Button>
+              </div>
+              <DataTable
               data={properties}
               columns={propColumns}
               searchPlaceholder="Search properties, locality, PIN..."
@@ -881,6 +979,7 @@ export function AdminPortalClient({
               ]}
               exportFilename="staysetu-properties-moderation.csv"
             />
+            </div>
           )}
 
           {/* Users & Roles */}
@@ -1306,6 +1405,381 @@ export function AdminPortalClient({
                 </Button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Property Modal */}
+      {addingProp && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Add new property"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setAddingProp(false)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E7E0D7] bg-white p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-[#E7E0D7] pb-3">
+              <div>
+                <h2 className="text-base font-bold text-[#40243B]">
+                  Add New Property (Admin)
+                </h2>
+                <p className="text-xs text-[#6A5864]">
+                  Create and publish a listing directly into the database.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddingProp(false)}
+                className="rounded-lg p-1 text-[#6A5864] hover:bg-[#FFFAF1]"
+                aria-label="Close modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateProperty} className="mt-4 space-y-4">
+              {createPropError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  {createPropError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-[#40243B]">
+                  Property Title *
+                </label>
+                <Input
+                  required
+                  minLength={3}
+                  placeholder="e.g. SSV PG for Gents"
+                  value={newProp.title}
+                  onChange={(e) =>
+                    setNewProp({ ...newProp, title: e.target.value })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Property Type
+                  </label>
+                  <Select
+                    value={newProp.propertyType}
+                    onChange={(e) =>
+                      setNewProp({
+                        ...newProp,
+                        propertyType: e.target.value as typeof newProp.propertyType,
+                      })
+                    }
+                    className="mt-1"
+                  >
+                    <option value="pg">PG</option>
+                    <option value="hostel">Hostel</option>
+                    <option value="coliving">Co-living</option>
+                    <option value="private_room">Private Room</option>
+                    <option value="shared_apartment">Shared Flat</option>
+                  </Select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Gender Policy
+                  </label>
+                  <Select
+                    value={newProp.genderPolicy}
+                    onChange={(e) =>
+                      setNewProp({
+                        ...newProp,
+                        genderPolicy: e.target.value as typeof newProp.genderPolicy,
+                      })
+                    }
+                    className="mt-1"
+                  >
+                    <option value="boys">Boys / Gents</option>
+                    <option value="girls">Girls</option>
+                    <option value="unisex">Co-ed / Unisex</option>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Locality *
+                  </label>
+                  <Select
+                    value={newProp.localityId}
+                    onChange={(e) =>
+                      setNewProp({ ...newProp, localityId: e.target.value })
+                    }
+                    className="mt-1"
+                  >
+                    {localities.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    6-Digit PIN Code *
+                  </label>
+                  <Input
+                    required
+                    pattern="\d{6}"
+                    maxLength={6}
+                    value={newProp.pinCode}
+                    onChange={(e) =>
+                      setNewProp({ ...newProp, pinCode: e.target.value })
+                    }
+                    className="mt-1"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#40243B]">
+                  Full Address *
+                </label>
+                <Input
+                  required
+                  minLength={5}
+                  placeholder="Street, cross road, landmark, area"
+                  value={newProp.addressLine}
+                  onChange={(e) =>
+                    setNewProp({ ...newProp, addressLine: e.target.value })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#40243B]">
+                  Description *
+                </label>
+                <Textarea
+                  required
+                  minLength={10}
+                  rows={3}
+                  placeholder="Describe room sharing options, nearby landmarks, and house rules..."
+                  value={newProp.description}
+                  onChange={(e) =>
+                    setNewProp({ ...newProp, description: e.target.value })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Min Rent (₹/mo)
+                  </label>
+                  <Input
+                    type="number"
+                    min={1000}
+                    required
+                    value={newProp.minRent}
+                    onChange={(e) =>
+                      setNewProp({ ...newProp, minRent: Number(e.target.value) })
+                    }
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Max Rent (₹/mo)
+                  </label>
+                  <Input
+                    type="number"
+                    min={1000}
+                    required
+                    value={newProp.maxRent}
+                    onChange={(e) =>
+                      setNewProp({ ...newProp, maxRent: Number(e.target.value) })
+                    }
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Deposit (₹)
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={newProp.securityDeposit}
+                    onChange={(e) =>
+                      setNewProp({
+                        ...newProp,
+                        securityDeposit: Number(e.target.value),
+                      })
+                    }
+                    className="mt-1"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Available Beds
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={newProp.availableBeds}
+                    onChange={(e) =>
+                      setNewProp({
+                        ...newProp,
+                        availableBeds: Number(e.target.value),
+                      })
+                    }
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Total Beds
+                  </label>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={newProp.totalBeds}
+                    onChange={(e) =>
+                      setNewProp({
+                        ...newProp,
+                        totalBeds: Number(e.target.value),
+                      })
+                    }
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Contact Phone
+                  </label>
+                  <Input
+                    placeholder="+91 98XXXXXXXX"
+                    value={newProp.contactPhone}
+                    onChange={(e) =>
+                      setNewProp({ ...newProp, contactPhone: e.target.value })
+                    }
+                    className="mt-1"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Listing Status
+                  </label>
+                  <Select
+                    value={newProp.status}
+                    onChange={(e) =>
+                      setNewProp({
+                        ...newProp,
+                        status: e.target.value as typeof newProp.status,
+                      })
+                    }
+                    className="mt-1"
+                  >
+                    <option value="published">Published (Live)</option>
+                    <option value="pending_review">Pending Review</option>
+                    <option value="draft">Draft</option>
+                  </Select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Verification
+                  </label>
+                  <Select
+                    value={newProp.verificationStatus}
+                    onChange={(e) =>
+                      setNewProp({
+                        ...newProp,
+                        verificationStatus: e.target.value as typeof newProp.verificationStatus,
+                      })
+                    }
+                    className="mt-1"
+                  >
+                    <option value="verified">Verified</option>
+                    <option value="pending">Pending</option>
+                    <option value="unverified">Unverified</option>
+                  </Select>
+                </div>
+                <div className="flex items-end pb-2">
+                  <label className="flex items-center gap-2 text-xs font-medium text-[#40243B]">
+                    <input
+                      type="checkbox"
+                      checked={newProp.foodIncluded}
+                      onChange={(e) =>
+                        setNewProp({ ...newProp, foodIncluded: e.target.checked })
+                      }
+                    />
+                    Meals Included
+                  </label>
+                </div>
+              </div>
+
+              {amenities.length > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B] mb-1.5">
+                    Amenities
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-32 overflow-y-auto rounded-lg border border-[#E7E0D7] p-2.5">
+                    {amenities.map((am) => {
+                      const checked = newProp.amenityIds.includes(am.id);
+                      return (
+                        <label
+                          key={am.id}
+                          className="flex items-center gap-1.5 text-xs text-[#40243B] cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setNewProp({
+                                ...newProp,
+                                amenityIds: checked
+                                  ? newProp.amenityIds.filter((x) => x !== am.id)
+                                  : [...newProp.amenityIds, am.id],
+                              })
+                            }
+                          />
+                          {am.name}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <PropertyPhotoManager
+                images={newProp.images}
+                onChange={(next) => setNewProp({ ...newProp, images: next })}
+              />
+
+              <div className="flex justify-end gap-2 border-t border-[#E7E0D7] pt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setAddingProp(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={creatingProp}>
+                  {creatingProp ? "Creating..." : "Create & Save Property"}
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       )}

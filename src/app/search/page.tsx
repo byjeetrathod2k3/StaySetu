@@ -74,13 +74,18 @@ export default async function SearchPage({
         landmark: str("landmark"),
         type: str("type"),
         gender: str("gender"),
+        minRent: str("minRent"),
         maxRent: str("maxRent"),
         food: str("food"),
         sharing: str("sharing"),
+        furnished: str("furnished"),
         amenities: str("amenities"),
         sort: str("sort"),
         verifiedOnly: str("verifiedOnly"),
         ownerOnly: str("ownerOnly"),
+        lat: str("lat"),
+        lng: str("lng"),
+        radiusKm: str("radiusKm"),
       }}
       pageTitle={title}
     />

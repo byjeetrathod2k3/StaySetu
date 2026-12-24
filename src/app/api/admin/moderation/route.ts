@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { desc, eq } from "drizzle-orm";
+import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
@@ -243,7 +244,9 @@ export async function PATCH(req: NextRequest) {
           .filter(
             (u: unknown): u is string =>
               typeof u === "string" &&
-              (u.startsWith("/uploads/") || u.startsWith("https://"))
+              (u.startsWith("/uploads/") ||
+                u.startsWith("/images/") ||
+                u.startsWith("https://"))
           )
           .slice(0, 10);
         updates.images = JSON.stringify(cleanImgs);
@@ -529,5 +532,219 @@ export async function PATCH(req: NextRequest) {
   } catch (error) {
     console.error("Admin moderation error:", error);
     return NextResponse.json({ error: "Admin action failed" }, { status: 500 });
+  }
+}
+
+const adminCreatePropertySchema = z.object({
+  title: z.string().trim().min(3).max(140),
+  description: z.string().trim().min(10).max(2000),
+  propertyType: z.enum(["pg", "hostel", "coliving", "private_room", "shared_apartment"]),
+  genderPolicy: z.enum(["boys", "girls", "unisex"]),
+  localityId: z.string().min(1),
+  addressLine: z.string().trim().min(5).max(240),
+  pinCode: z.string().trim().regex(/^\d{6}$/, "Valid 6-digit PIN code required"),
+  minRent: z.number().int().min(1000).max(100000),
+  maxRent: z.number().int().min(1000).max(150000),
+  securityDeposit: z.number().int().min(0).max(200000).default(0),
+  electricityCharges: z.string().trim().max(120).optional(),
+  foodIncluded: z.boolean().default(false),
+  foodType: z.enum(["veg_only", "veg_nonveg", "none"]).default("veg_only"),
+  mealDetails: z.string().trim().max(240).optional(),
+  furnishedStatus: z
+    .enum(["fully_furnished", "semi_furnished", "unfurnished"])
+    .default("fully_furnished"),
+  curfewTime: z.string().trim().max(60).default("No curfew"),
+  visitorPolicy: z
+    .string()
+    .trim()
+    .max(200)
+    .default("Daytime visitors allowed in common area"),
+  images: z
+    .array(
+      z
+        .string()
+        .trim()
+        .refine(
+          (u) =>
+            u.startsWith("/uploads/") ||
+            u.startsWith("/images/") ||
+            u.startsWith("https://"),
+          "Invalid image URL"
+        )
+    )
+    .max(10)
+    .default([]),
+  amenityIds: z.array(z.string()).default([]),
+  availableBeds: z.number().int().min(0).max(500).default(1),
+  totalBeds: z.number().int().min(1).max(500).default(1),
+  contactConsent: z.boolean().default(true),
+  contactPhone: z.string().trim().max(20).optional(),
+  whatsappNumber: z.string().trim().max(20).optional(),
+  status: z
+    .enum(["draft", "pending_review", "published", "rejected", "suspended", "archived"])
+    .default("published"),
+  verificationStatus: z
+    .enum(["unverified", "pending", "verified", "rejected"])
+    .default("verified"),
+  roomName: z.string().trim().min(2).max(80).default("Standard Sharing"),
+  sharingCapacity: z.number().int().min(1).max(6).default(2),
+  isAc: z.boolean().default(false),
+  attachedBathroom: z.boolean().default(false),
+});
+
+export async function POST(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user || !hasPermission(user.roles, "admin:moderation")) {
+    return NextResponse.json({ error: "Admin moderation access required" }, { status: 403 });
+  }
+
+  try {
+    const parsed = adminCreatePropertySchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid property fields", issues: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const d = parsed.data;
+    const db = await getDb();
+    const locRows = await db
+      .select()
+      .from(schema.localities)
+      .where(eq(schema.localities.id, d.localityId))
+      .limit(1);
+
+    if (locRows.length === 0) {
+      return NextResponse.json({ error: "Invalid locality selected" }, { status: 400 });
+    }
+    const loc = locRows[0];
+
+    await db
+      .insert(schema.dataSources)
+      .values({
+        id: "src_owner_direct",
+        name: "Direct Owner Submissions",
+        sourceType: "owner_submission",
+        license: "Owner Authorized",
+        attribution: "Submitted directly by verified property owners.",
+        isAuthorized: true,
+      })
+      .onConflictDoNothing();
+
+    const id = newId("prop");
+    const slug = `${slugify(d.title)}-${loc.slug}-${id.slice(-4)}`;
+    const maxRent = Math.max(d.minRent, d.maxRent);
+    const totalBeds = Math.max(d.totalBeds, d.availableBeds, 1);
+
+    await db.insert(schema.properties).values({
+      id,
+      slug,
+      ownerId: user.id,
+      cityId: loc.cityId,
+      localityId: loc.id,
+      sourceId: "src_owner_direct",
+      title: d.title,
+      description: d.description,
+      propertyType: d.propertyType,
+      genderPolicy: d.genderPolicy,
+      listingBy: "admin",
+      addressLine: d.addressLine,
+      pinCode: d.pinCode,
+      lat: loc.lat + (Math.random() - 0.5) * 0.004,
+      lng: loc.lng + (Math.random() - 0.5) * 0.004,
+      minRent: d.minRent,
+      maxRent,
+      securityDeposit: d.securityDeposit,
+      electricityCharges: d.electricityCharges || "Extra as per meter",
+      foodIncluded: d.foodIncluded,
+      foodType: d.foodIncluded ? d.foodType : "none",
+      mealDetails: d.mealDetails || null,
+      furnishedStatus: d.furnishedStatus,
+      curfewTime: d.curfewTime,
+      visitorPolicy: d.visitorPolicy,
+      houseRules: JSON.stringify([]),
+      images: JSON.stringify(d.images),
+      contactConsent: d.contactConsent,
+      contactPhone: d.contactConsent ? d.contactPhone || null : null,
+      whatsappNumber: d.contactConsent ? d.whatsappNumber || d.contactPhone || null : null,
+      totalBeds,
+      availableBeds: d.availableBeds,
+      status: d.status,
+      verificationStatus: d.verificationStatus,
+      isDemo: false,
+    });
+
+    await db.insert(schema.roomTypes).values({
+      id: newId("rt"),
+      propertyId: id,
+      name: d.roomName,
+      sharingCapacity: d.sharingCapacity,
+      isAc: d.isAc,
+      attachedBathroom: d.attachedBathroom,
+      monthlyRent: d.minRent,
+      securityDeposit: d.securityDeposit,
+      totalBeds,
+      availableBeds: d.availableBeds,
+    });
+
+    for (const amId of d.amenityIds) {
+      await db
+        .insert(schema.propertyAmenities)
+        .values({ propertyId: id, amenityId: amId })
+        .onConflictDoNothing();
+    }
+
+    const correlationId = newId("cor");
+    await db.insert(schema.auditLogs).values({
+      id: newId("aud"),
+      actorId: user.id,
+      actorRole: user.role,
+      action: "admin_created_property",
+      entityType: "property",
+      entityId: id,
+      afterValue: JSON.stringify({
+        title: d.title,
+        status: d.status,
+        verificationStatus: d.verificationStatus,
+      }),
+      correlationId,
+      result: "success",
+    });
+
+    revalidatePath("/");
+    revalidatePath("/search");
+    revalidatePath("/ahmedabad");
+    revalidatePath(`/property/${slug}`);
+
+    return NextResponse.json(
+      {
+        ok: true,
+        property: {
+          id,
+          title: d.title,
+          slug,
+          localityName: loc.name,
+          propertyType: d.propertyType,
+          genderPolicy: d.genderPolicy,
+          pinCode: d.pinCode,
+          minRent: d.minRent,
+          maxRent,
+          securityDeposit: d.securityDeposit,
+          availableBeds: d.availableBeds,
+          totalBeds,
+          contactConsent: d.contactConsent,
+          contactPhone: d.contactConsent ? d.contactPhone || null : null,
+          images: d.images,
+          status: d.status,
+          verificationStatus: d.verificationStatus,
+          isDemo: false,
+        },
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("Admin create property error:", error);
+    return NextResponse.json({ error: "Failed to create property" }, { status: 500 });
   }
 }
