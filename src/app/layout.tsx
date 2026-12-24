@@ -7,6 +7,7 @@ import { CompareProvider } from "@/components/providers/CompareProvider";
 import { ConsentProvider } from "@/components/providers/ConsentProvider";
 import { LanguageProvider } from "@/components/providers/LanguageProvider";
 import { AppChrome } from "@/components/layout/AppChrome";
+import { Analytics } from "@vercel/analytics/next";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -132,6 +133,7 @@ export default async function RootLayout({
             </CompareProvider>
           </LanguageProvider>
         </ConsentProvider>
+        <Analytics />
       </body>
     </html>
   );
