@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { desc } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { getCurrentUser } from "@/lib/auth";
 import { isAdminRole } from "@/lib/rbac";
 import { AdminPortalClient } from "@/components/admin/AdminPortalClient";
@@ -14,10 +15,168 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+function parseImages(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default async function AdminPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/admin");
   if (!isAdminRole(user.roles)) redirect("/dashboard");
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const [
+      propRes,
+      userRes,
+      repRes,
+      placeRes,
+      setRes,
+      audRes,
+      redRes,
+      inqRes,
+      anaRes,
+      locRes,
+    ] = await Promise.all([
+      sb
+        .from("properties")
+        .select(
+          "id, title, slug, locality_id, property_type, gender_policy, pin_code, min_rent, max_rent, security_deposit, available_beds, total_beds, contact_consent, contact_phone, images, status, verification_status, is_demo"
+        )
+        .order("updated_at", { ascending: false })
+        .limit(600),
+      sb
+        .from("users")
+        .select("id, email, name, role, is_active, verification_status, suspended_reason")
+        .order("created_at", { ascending: false })
+        .limit(500),
+      sb
+        .from("moderation_reports")
+        .select("id, target_type, target_id, reason, details, status")
+        .order("created_at", { ascending: false })
+        .limit(200),
+      sb
+        .from("ad_placements")
+        .select("id, slot_key, label, location_description, ad_unit_id, is_enabled"),
+      sb.from("platform_settings").select("key, value"),
+      sb
+        .from("audit_logs")
+        .select("id, actor_id, actor_role, action, entity_type, entity_id, reason, result, created_at")
+        .order("created_at", { ascending: false })
+        .limit(60),
+      sb
+        .from("seo_redirects")
+        .select("id, source_path, target_path, status_code, is_active")
+        .order("created_at", { ascending: false })
+        .limit(200),
+      sb.from("inquiries").select("id", { count: "exact", head: true }),
+      sb.from("analytics_events").select("id", { count: "exact", head: true }),
+      sb.from("localities").select("id, name"),
+    ]);
+
+    const locMap = new Map(
+      (locRes.data || []).map((l) => [String(l.id), String(l.name)])
+    );
+    const settingMap = new Map(
+      (setRes.data || []).map((s) => [String(s.key), String(s.value ?? "")])
+    );
+
+    return (
+      <AdminPortalClient
+        initialProperties={(propRes.data || []).map((p) => {
+          const r = p as Record<string, unknown>;
+          return {
+            id: String(r.id),
+            title: String(r.title),
+            slug: String(r.slug),
+            localityName: locMap.get(String(r.locality_id)) || "Ahmedabad",
+            propertyType: String(r.property_type),
+            genderPolicy: String(r.gender_policy),
+            pinCode: String(r.pin_code ?? ""),
+            minRent: Number(r.min_rent ?? 0),
+            maxRent: Number(r.max_rent ?? 0),
+            securityDeposit: Number(r.security_deposit ?? 0),
+            availableBeds: Number(r.available_beds ?? 0),
+            totalBeds: Number(r.total_beds ?? 0),
+            contactConsent: Boolean(r.contact_consent),
+            contactPhone: (r.contact_phone as string | null) ?? null,
+            images: parseImages(r.images as string | null),
+            status: String(r.status),
+            verificationStatus: String(r.verification_status),
+            isDemo: Boolean(r.is_demo),
+          };
+        })}
+        initialUsers={(userRes.data || []).map((u) => {
+          const r = u as Record<string, unknown>;
+          return {
+            id: String(r.id),
+            email: String(r.email),
+            name: String(r.name),
+            role: String(r.role),
+            isActive: Boolean(r.is_active),
+            verificationStatus: String(r.verification_status ?? "unverified"),
+            suspendedReason: (r.suspended_reason as string | null) ?? null,
+          };
+        })}
+        initialReports={(repRes.data || []).map((rep) => {
+          const r = rep as Record<string, unknown>;
+          return {
+            id: String(r.id),
+            targetType: String(r.target_type),
+            targetId: String(r.target_id),
+            reason: String(r.reason),
+            details: String(r.details ?? ""),
+            status: String(r.status),
+          };
+        })}
+        initialPlacements={(placeRes.data || []).map((pl) => {
+          const r = pl as Record<string, unknown>;
+          return {
+            id: String(r.id),
+            slotKey: String(r.slot_key),
+            label: String(r.label),
+            locationDescription: String(r.location_description ?? ""),
+            adUnitId: (r.ad_unit_id as string | null) ?? null,
+            isEnabled: Boolean(r.is_enabled),
+          };
+        })}
+        initialAuditLogs={(audRes.data || []).map((a) => {
+          const r = a as Record<string, unknown>;
+          return {
+            id: String(r.id),
+            actorId: (r.actor_id as string | null) ?? null,
+            actorRole: (r.actor_role as string | null) ?? null,
+            action: String(r.action),
+            entityType: String(r.entity_type),
+            entityId: (r.entity_id as string | null) ?? null,
+            reason: (r.reason as string | null) ?? null,
+            result: String(r.result ?? "success"),
+            createdAt: r.created_at ? String(r.created_at) : new Date().toISOString(),
+          };
+        })}
+        initialRedirects={(redRes.data || []).map((red) => {
+          const r = red as Record<string, unknown>;
+          return {
+            id: String(r.id),
+            sourcePath: String(r.source_path),
+            targetPath: String(r.target_path),
+            statusCode: Number(r.status_code ?? 301),
+            isActive: Boolean(r.is_active),
+          };
+        })}
+        initialGlobalAds={settingMap.get("ads_global_enabled") === "true"}
+        initialPublisherId={settingMap.get("adsense_publisher_id") || ""}
+        inquiriesCount={inqRes.count ?? 0}
+        analyticsCount={anaRes.count ?? 0}
+      />
+    );
+  }
 
   const db = await getDb();
   const [
@@ -75,14 +234,7 @@ export default async function AdminPage() {
         totalBeds: p.totalBeds,
         contactConsent: p.contactConsent,
         contactPhone: p.contactPhone,
-        images: (() => {
-          try {
-            const parsed = JSON.parse(p.images);
-            return Array.isArray(parsed) ? parsed : [];
-          } catch {
-            return [];
-          }
-        })(),
+        images: parseImages(p.images),
         status: p.status,
         verificationStatus: p.verificationStatus,
         isDemo: p.isDemo,

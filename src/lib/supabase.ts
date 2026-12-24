@@ -36,6 +36,13 @@ export function getSupabaseAdmin(): SupabaseClient | null {
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
+    global: {
+      fetch: (input, init) =>
+        fetch(input, {
+          ...init,
+          signal: init?.signal ?? AbortSignal.timeout(8000),
+        }),
+    },
   });
 
   globalForSupabase.__staysetuSupabaseAdmin = client;

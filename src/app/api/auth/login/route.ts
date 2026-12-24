@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { verifyPassword, newId } from "@/lib/crypto";
 import { checkRateLimit, createSession, getClientIp } from "@/lib/auth";
 
@@ -39,29 +40,76 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const db = await getDb();
-    const rows = await db
-      .select()
-      .from(schema.users)
-      .where(eq(schema.users.email, parsed.data.email))
-      .limit(1);
+    const sb = getSupabaseAdmin();
+    let user:
+      | {
+          id: string;
+          email: string;
+          name: string;
+          role: string;
+          passwordHash: string;
+          isActive: boolean;
+        }
+      | undefined;
 
-    if (rows.length === 0 || !rows[0].isActive) {
+    if (sb) {
+      const { data, error } = await sb
+        .from("users")
+        .select("id, email, name, role, password_hash, is_active")
+        .eq("email", parsed.data.email)
+        .limit(1);
+      if (error) throw error;
+      if (data && data[0]) {
+        const r = data[0] as Record<string, unknown>;
+        user = {
+          id: String(r.id),
+          email: String(r.email),
+          name: String(r.name),
+          role: String(r.role),
+          passwordHash: String(r.password_hash),
+          isActive: Boolean(r.is_active),
+        };
+      }
+    } else {
+      const db = await getDb();
+      const rows = await db
+        .select()
+        .from(schema.users)
+        .where(eq(schema.users.email, parsed.data.email))
+        .limit(1);
+      user = rows[0];
+    }
+
+    if (!user || !user.isActive) {
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
       );
     }
 
-    const user = rows[0];
+    const logAudit = async (action: string) => {
+      if (sb) {
+        await sb.from("audit_logs").insert({
+          id: newId("aud"),
+          actor_id: user.id,
+          action,
+          entity_type: "user",
+          entity_id: user.id,
+        });
+      } else {
+        const db = await getDb();
+        await db.insert(schema.auditLogs).values({
+          id: newId("aud"),
+          actorId: user.id,
+          action,
+          entityType: "user",
+          entityId: user.id,
+        });
+      }
+    };
+
     if (!verifyPassword(parsed.data.password, user.passwordHash)) {
-      await db.insert(schema.auditLogs).values({
-        id: newId("aud"),
-        actorId: user.id,
-        action: "user_login_failed",
-        entityType: "user",
-        entityId: user.id,
-      });
+      await logAudit("user_login_failed");
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
@@ -69,14 +117,7 @@ export async function POST(req: NextRequest) {
     }
 
     await createSession(user.id, user.role);
-
-    await db.insert(schema.auditLogs).values({
-      id: newId("aud"),
-      actorId: user.id,
-      action: "user_login",
-      entityType: "user",
-      entityId: user.id,
-    });
+    await logAudit("user_login");
 
     return NextResponse.json({
       user: {

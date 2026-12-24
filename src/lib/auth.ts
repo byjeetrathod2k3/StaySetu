@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { eq, and, gt, ne } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { getSupabaseAdmin } from "./supabase";
 import { generateToken, hashToken, newId } from "./crypto";
 
 export const SESSION_COOKIE_NAME = "staysetu_session";
@@ -32,19 +33,30 @@ export async function createSession(
   userId: string,
   role?: string
 ): Promise<string> {
-  const db = await getDb();
   const rawToken = generateToken(32);
   const tokenHash = hashToken(rawToken);
   const isAdmin = role === "admin" || role === "super_admin";
   const ttl = isAdmin ? ADMIN_SESSION_TTL_MS : SESSION_TTL_MS;
   const expiresAt = new Date(Date.now() + ttl);
 
-  await db.insert(schema.sessions).values({
-    id: newId("sess"),
-    userId,
-    tokenHash,
-    expiresAt,
-  });
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb.from("sessions").insert({
+      id: newId("sess"),
+      user_id: userId,
+      token_hash: tokenHash,
+      expires_at: expiresAt.toISOString(),
+    });
+    if (error) throw error;
+  } else {
+    const db = await getDb();
+    await db.insert(schema.sessions).values({
+      id: newId("sess"),
+      userId,
+      tokenHash,
+      expiresAt,
+    });
+  }
 
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
@@ -63,6 +75,18 @@ export async function destroyOtherUserSessions(userId: string): Promise<void> {
   const rawToken =
     cookieStore.get(SESSION_COOKIE_NAME)?.value ||
     cookieStore.get(LEGACY_SESSION_COOKIE_NAME)?.value;
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    let query = sb.from("sessions").delete().eq("user_id", userId);
+    if (rawToken) {
+      query = query.neq("token_hash", hashToken(rawToken));
+    }
+    const { error } = await query;
+    if (error) throw error;
+    return;
+  }
+
   const db = await getDb();
   if (rawToken) {
     await db
@@ -84,10 +108,16 @@ export async function destroySession(): Promise<void> {
     cookieStore.get(SESSION_COOKIE_NAME)?.value ||
     cookieStore.get(LEGACY_SESSION_COOKIE_NAME)?.value;
   if (rawToken) {
-    const db = await getDb();
-    await db
-      .delete(schema.sessions)
-      .where(eq(schema.sessions.tokenHash, hashToken(rawToken)));
+    const tokenHash = hashToken(rawToken);
+    const sb = getSupabaseAdmin();
+    if (sb) {
+      await sb.from("sessions").delete().eq("token_hash", tokenHash);
+    } else {
+      const db = await getDb();
+      await db
+        .delete(schema.sessions)
+        .where(eq(schema.sessions.tokenHash, tokenHash));
+    }
   }
   cookieStore.delete(SESSION_COOKIE_NAME);
   cookieStore.delete(LEGACY_SESSION_COOKIE_NAME);
@@ -100,6 +130,60 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       cookieStore.get(SESSION_COOKIE_NAME)?.value ||
       cookieStore.get(LEGACY_SESSION_COOKIE_NAME)?.value;
     if (!rawToken) return null;
+
+    const tokenHash = hashToken(rawToken);
+    const nowIso = new Date().toISOString();
+    const sb = getSupabaseAdmin();
+
+    if (sb) {
+      const { data: sessRows, error: sessErr } = await sb
+        .from("sessions")
+        .select("user_id")
+        .eq("token_hash", tokenHash)
+        .gt("expires_at", nowIso)
+        .limit(1);
+      if (sessErr || !sessRows || sessRows.length === 0) return null;
+
+      const userId = String((sessRows[0] as { user_id: string }).user_id);
+      const [userRes, rolesRes] = await Promise.all([
+        sb
+          .from("users")
+          .select("id, email, name, phone, role, occupation, bio, is_active")
+          .eq("id", userId)
+          .limit(1),
+        sb.from("user_roles").select("role").eq("user_id", userId),
+      ]);
+
+      const u = userRes.data?.[0] as
+        | {
+            id: string;
+            email: string;
+            name: string;
+            phone: string | null;
+            role: string;
+            occupation: string | null;
+            bio: string | null;
+            is_active: boolean;
+          }
+        | undefined;
+      if (!u || !u.is_active) return null;
+
+      const extraRoles = (rolesRes.data || []).map((r) =>
+        String((r as { role: string }).role)
+      );
+      const roles = Array.from(new Set([u.role, ...extraRoles]));
+
+      return {
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        phone: u.phone,
+        role: u.role as SessionUser["role"],
+        roles,
+        occupation: u.occupation,
+        bio: u.bio,
+      };
+    }
 
     const db = await getDb();
     const rows = await db
@@ -117,7 +201,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       .innerJoin(schema.users, eq(schema.sessions.userId, schema.users.id))
       .where(
         and(
-          eq(schema.sessions.tokenHash, hashToken(rawToken)),
+          eq(schema.sessions.tokenHash, tokenHash),
           gt(schema.sessions.expiresAt, new Date())
         )
       )
