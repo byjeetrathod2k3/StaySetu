@@ -1,9 +1,14 @@
+const fallbackSiteUrl =
+  process.env.NODE_ENV === "production"
+    ? "https://staysetu.cypraon.com"
+    : "http://localhost:3000";
+
 export const BRAND_CONFIG = {
   name: process.env.NEXT_PUBLIC_BRAND_NAME || "StaySetu",
   tagline: "Find your space. Find your people.",
   description:
     "StaySetu helps students, working professionals, and property owners in Ahmedabad discover PGs, hostels, co-living spaces, rooms, and compatible roommates with zero brokerage.",
-  siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+  siteUrl: (process.env.NEXT_PUBLIC_SITE_URL || fallbackSiteUrl).replace(/\/+$/, ""),
   defaultCitySlug: process.env.NEXT_PUBLIC_DEFAULT_CITY || "ahmedabad",
   contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "",
   grievanceEmail: process.env.NEXT_PUBLIC_GRIEVANCE_EMAIL || "",
