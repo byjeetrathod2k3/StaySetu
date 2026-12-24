@@ -448,65 +448,133 @@ export function AdminPortalClient({
       key: "status",
       header: "Status",
       csvValue: (r) => r.status,
-      render: (r) => (
-        <Badge variant={r.status === "published" ? "verified" : "warning"}>
-          {r.status}
-        </Badge>
-      ),
+      render: (r) => {
+        const label =
+          r.status === "published"
+            ? "Published"
+            : r.status === "pending_review"
+              ? "Pending Review"
+              : r.status === "suspended"
+                ? "Suspended"
+                : r.status === "draft"
+                  ? "Draft"
+                  : r.status;
+        const variant =
+          r.status === "published"
+            ? "verified"
+            : r.status === "suspended" || r.status === "rejected"
+              ? "danger"
+              : r.status === "draft"
+                ? "outline"
+                : "warning";
+        return <Badge variant={variant}>{label}</Badge>;
+      },
     },
     {
       key: "verification",
       header: "Verification",
       csvValue: (r) => r.verificationStatus,
-      render: (r) => (
-        <Badge variant={r.verificationStatus === "verified" ? "verified" : "outline"}>
-          {r.verificationStatus}
-        </Badge>
-      ),
+      render: (r) => {
+        const label =
+          r.verificationStatus === "verified"
+            ? "Verified"
+            : r.verificationStatus === "pending"
+              ? "Pending"
+              : r.verificationStatus === "rejected"
+                ? "Rejected"
+                : "Unverified";
+        const variant =
+          r.verificationStatus === "verified"
+            ? "verified"
+            : r.verificationStatus === "rejected"
+              ? "danger"
+              : r.verificationStatus === "pending"
+                ? "warning"
+                : "outline";
+        return <Badge variant={variant}>{label}</Badge>;
+      },
     },
     {
       key: "actions",
       header: "Actions",
-      render: (r) => (
-        <div className="flex flex-wrap gap-1.5">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setEditingProp(r)}
-          >
-            Edit &amp; Photos
-          </Button>
-          <Button
-            size="sm"
-            variant="verified"
-            onClick={() => moderateProperty(r.id, "published", "verified")}
-          >
-            Publish &amp; Verify
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => moderateProperty(r.id, "published")}
-          >
-            Publish
-          </Button>
-          <Button
-            size="sm"
-            variant="danger"
-            onClick={() => moderateProperty(r.id, "suspended")}
-          >
-            Suspend
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            title="Delete property"
-            onClick={() => deleteProperty(r)}
-          >
-            <Trash2 className="h-3.5 w-3.5 text-[#AE432E]" />
-          </Button>
-        </div>
-      ),
+      render: (r) => {
+        const isPublished = r.status === "published";
+        const isVerified = r.verificationStatus === "verified";
+        const isSuspended = r.status === "suspended";
+        return (
+          <div className="flex flex-wrap gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setEditingProp(r)}
+            >
+              Edit &amp; Photos
+            </Button>
+            {!isPublished && !isVerified && (
+              <Button
+                size="sm"
+                variant="verified"
+                onClick={() => moderateProperty(r.id, "published", "verified")}
+              >
+                Publish &amp; Verify
+              </Button>
+            )}
+            {!isPublished && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => moderateProperty(r.id, "published")}
+              >
+                {isSuspended ? "Restore" : "Publish"}
+              </Button>
+            )}
+            {isPublished && !isVerified && (
+              <Button
+                size="sm"
+                variant="verified"
+                onClick={() => moderateProperty(r.id, "published", "verified")}
+              >
+                Verify
+              </Button>
+            )}
+            {isPublished && isVerified && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => moderateProperty(r.id, "published", "unverified")}
+              >
+                Unverify
+              </Button>
+            )}
+            {isPublished && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => moderateProperty(r.id, "draft")}
+              >
+                Unpublish
+              </Button>
+            )}
+            {!isSuspended && (
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => moderateProperty(r.id, "suspended")}
+              >
+                Suspend
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              title="Delete property"
+              onClick={() => deleteProperty(r)}
+            >
+              <Trash2 className="h-3.5 w-3.5 text-[#AE432E]" />
+            </Button>
+          </div>
+        );
+      },
     },
   ];
 
