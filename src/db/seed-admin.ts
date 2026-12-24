@@ -170,6 +170,22 @@ export async function seedSecureAdminCredentials(
         .returning({ id: schema.sessions.id });
       sessionsRevoked = deletedSessions.length;
 
+      await tx
+        .insert(schema.userRoles)
+        .values([
+          {
+            userId: "usr_admin",
+            role: "admin",
+            assignedBy: "usr_admin",
+          },
+          {
+            userId: "usr_admin",
+            role: "super_admin",
+            assignedBy: "usr_admin",
+          },
+        ])
+        .onConflictDoNothing();
+
       await tx.insert(schema.auditLogs).values({
         id: newId("aud"),
         actorId: "usr_admin",

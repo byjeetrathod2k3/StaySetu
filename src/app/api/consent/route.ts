@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { getCurrentUser } from "@/lib/auth";
 import { newId } from "@/lib/crypto";
 
@@ -22,11 +23,30 @@ export async function POST(request: Request) {
     }
 
     const user = await getCurrentUser();
-    const db = await getDb();
     const ua = (request.headers.get("user-agent") || "").slice(0, 120);
+    const id = newId("cns");
 
+    const sb = getSupabaseAdmin();
+    if (sb) {
+      const { error } = await sb.from("consent_records").insert({
+        id,
+        consent_token: parsed.data.consentToken,
+        user_id: user?.id ?? null,
+        policy_version: parsed.data.policyVersion,
+        strictly_necessary: true,
+        functional: parsed.data.functional,
+        analytics: parsed.data.analytics,
+        advertising: parsed.data.advertising,
+        action: parsed.data.action,
+        user_agent_summary: ua,
+      });
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    const db = await getDb();
     await db.insert(schema.consentRecords).values({
-      id: newId("cns"),
+      id,
       consentToken: parsed.data.consentToken,
       userId: user?.id ?? null,
       policyVersion: parsed.data.policyVersion,
