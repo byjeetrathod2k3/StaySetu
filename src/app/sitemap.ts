@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { and, eq } from "drizzle-orm";
 import { BRAND_CONFIG } from "@/config/brand";
 import { getDb, schema } from "@/db";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import {
   getAllLandmarks,
   getAllLocalities,
@@ -14,23 +15,40 @@ export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = BRAND_CONFIG.siteUrl;
   const now = new Date();
-  const db = await getDb();
+  const sb = getSupabaseAdmin();
 
   const [propRows, localities, landmarks, articles] = await Promise.all([
-    db
-      .select({
-        slug: schema.properties.slug,
-        localityId: schema.properties.localityId,
-        updatedAt: schema.properties.updatedAt,
-      })
-      .from(schema.properties)
-      .where(
-        and(
-          eq(schema.properties.status, "published"),
-          eq(schema.properties.isDemo, false)
+    (async () => {
+      if (sb) {
+        const { data, error } = await sb
+          .from("properties")
+          .select("slug, locality_id, updated_at")
+          .eq("status", "published")
+          .eq("is_demo", false)
+          .limit(5000);
+        if (error) throw error;
+        return (data || []).map((r) => ({
+          slug: String(r.slug),
+          localityId: String(r.locality_id),
+          updatedAt: r.updated_at ? new Date(String(r.updated_at)) : now,
+        }));
+      }
+      const db = await getDb();
+      return db
+        .select({
+          slug: schema.properties.slug,
+          localityId: schema.properties.localityId,
+          updatedAt: schema.properties.updatedAt,
+        })
+        .from(schema.properties)
+        .where(
+          and(
+            eq(schema.properties.status, "published"),
+            eq(schema.properties.isDemo, false)
+          )
         )
-      )
-      .limit(5000),
+        .limit(5000);
+    })(),
     getAllLocalities(),
     getAllLandmarks(),
     getPublishedArticles(),

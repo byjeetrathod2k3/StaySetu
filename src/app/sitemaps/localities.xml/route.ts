@@ -2,26 +2,41 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { BRAND_CONFIG } from "@/config/brand";
 import { getDb, schema } from "@/db";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { getAllLandmarks, getAllLocalities } from "@/lib/queries";
 import { isIndexableLocalityPage } from "@/lib/seo-index";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const db = await getDb();
+  const sb = getSupabaseAdmin();
   const [propRows, localities, landmarks] = await Promise.all([
-    db
-      .select({ localityId: schema.properties.localityId })
-      .from(schema.properties)
-      .where(
-        and(
-          eq(schema.properties.status, "published"),
-          eq(schema.properties.isDemo, false)
-        )
-      ),
+    (async () => {
+      if (sb) {
+        const { data, error } = await sb
+          .from("properties")
+          .select("locality_id")
+          .eq("status", "published")
+          .eq("is_demo", false)
+          .limit(5000);
+        if (error) throw error;
+        return (data || []).map((p) => ({ localityId: String(p.locality_id) }));
+      }
+      const db = await getDb();
+      return db
+        .select({ localityId: schema.properties.localityId })
+        .from(schema.properties)
+        .where(
+          and(
+            eq(schema.properties.status, "published"),
+            eq(schema.properties.isDemo, false)
+          )
+        );
+    })(),
     getAllLocalities(),
     getAllLandmarks(),
   ]);
+
   const countsByLoc = new Map<string, number>();
   for (const p of propRows) {
     countsByLoc.set(p.localityId, (countsByLoc.get(p.localityId) || 0) + 1);
@@ -57,6 +72,9 @@ ${[...locUrls, ...lmUrls].join("\n")}
 
   return new NextResponse(xml, {
     status: 200,
-    headers: { "Content-Type": "application/xml; charset=utf-8" },
+    headers: {
+      "Content-Type": "application/xml; charset=utf-8",
+      "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+    },
   });
 }
