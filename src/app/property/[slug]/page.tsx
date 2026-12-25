@@ -31,13 +31,25 @@ export async function generateMetadata({
   const prop = await getPropertyBySlug(slug);
   if (!prop) return { title: "Property Not Found" };
 
+  const cleanDesc =
+    prop.description.length > 150
+      ? `${prop.description.slice(0, 147).trimEnd()}...`
+      : prop.description;
+
   return {
     title: `${prop.title} in ${prop.locality?.name || "Ahmedabad"}`,
-    description: `${prop.description.slice(0, 150)}... Starting at ${formatINR(prop.minRent)}/month.`,
+    description: `${cleanDesc} Starting at ${formatINR(prop.minRent)}/month.`,
     alternates: { canonical: `/property/${prop.slug}` },
     openGraph: {
       title: `${prop.title} | ${BRAND_CONFIG.name}`,
       description: `Starting at ${formatINR(prop.minRent)}/mo in ${prop.locality?.name || "Ahmedabad"}`,
+      url: `/property/${prop.slug}`,
+      images: [
+        {
+          url: prop.images?.[0] || "/brand/logo-dark-wide.jpg",
+          alt: prop.title,
+        },
+      ],
     },
   };
 }

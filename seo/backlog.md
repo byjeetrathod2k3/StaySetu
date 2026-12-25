@@ -17,4 +17,6 @@
 - [ ] Submit `https://staysetu.cypraon.com/sitemap.xml`, `https://staysetu.cypraon.com/sitemaps/properties.xml`, and `https://staysetu.cypraon.com/sitemaps/localities.xml` in Google Search Console.
 - [ ] Add `NEXT_PUBLIC_GA_MEASUREMENT_ID` and verify Google Ads conversion events on `/property/[slug]` inquiries and `/list-property` submissions.
 - [ ] Publish 4–6 additional locality/university deep-dive guides under `/guides` (e.g., GTU Chandkheda, SG Highway, Navrangpura, GIFT City commute).
-- [ ] Add `CollectionPage` + `ItemList` JSON-LD to `/ahmedabad/[category]` and `/ahmedabad/[category]/[locality]`.
+- [x] Added `CollectionPage` + `ItemList` + `BreadcrumbList` JSON-LD to `/ahmedabad/[category]`, `/ahmedabad/[category]/[locality]`, and `/ahmedabad/pg-near/[landmark]`.
+- [x] Fixed `/guides/[slug]` Markdown rendering, added `BreadcrumbList` JSON-LD, expanded `art_1`–`art_3` (full 12-point deposit checklist), and added 4 new Ahmedabad guides (`art_4`–`art_7`).
+- [x] Added `noindex, follow` for filtered `/map?...` URLs and conditionalized homepage Demo badge.

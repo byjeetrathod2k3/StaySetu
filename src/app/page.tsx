@@ -60,6 +60,8 @@ export default async function HomePage() {
 
   const homeMidAd = adConfig.placements.find((p) => p.slotKey === "homepage_mid");
 
+  const hasDemo = recentProps.items.some((p) => p.isDemo);
+
   return (
     <div className="pb-8">
       {/* Hero Section */}
@@ -162,11 +164,12 @@ export default async function HomePage() {
               <h2 className="text-xl font-bold text-[#1c1917] sm:text-2xl">
                 Explore Ahmedabad Accommodations
               </h2>
-              <Badge variant="demo">Demo Seed Data</Badge>
+              {hasDemo && <Badge variant="demo">Includes Sample Listings</Badge>}
             </div>
             <p className="mt-1 text-sm text-[#57534e]">
-              Sample listings shown below are clearly labelled as Demo Listings for
-              development &amp; testing.
+              {hasDemo
+                ? "Sample listings are labelled as Demo Listing; owner-submitted stays appear alongside them."
+                : "Direct-owner PGs, hostels, and co-living spaces across Ahmedabad with transparent pricing."}
             </p>
           </div>
           <Link
@@ -199,7 +202,7 @@ export default async function HomePage() {
             href="/locations"
             className="text-sm font-semibold text-[#c2410c] hover:underline shrink-0"
           >
-            All 26 localities →
+            All {localities.length} localities →
           </Link>
         </div>
 

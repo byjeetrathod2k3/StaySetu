@@ -45,7 +45,7 @@ export default async function ListPropertyPage() {
         </h1>
         <p className="mt-3 text-sm text-[#6A5864] sm:text-base">
           Reach students and working professionals searching across Navrangpura,
-          Satellite, Prahlad Nagar, Chandkheda, and 30+ Ahmedabad localities —
+          Satellite, Prahlad Nagar, Chandkheda, and 26+ Ahmedabad localities —
           without paying brokerage or listing fees.
         </p>
 

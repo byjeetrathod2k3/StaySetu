@@ -80,6 +80,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/ahmedabad/shared-apartments",
     "/ahmedabad/boys-pg",
     "/ahmedabad/girls-pg",
+    "/ahmedabad/pg-under-5000",
     "/ahmedabad/pg-under-6000",
     "/ahmedabad/pg-under-8000",
     "/ahmedabad/pg-under-10000",

@@ -32,6 +32,66 @@ export async function generateMetadata({
   };
 }
 
+function renderInlineBold(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong key={idx} className="font-semibold text-[#1c1917]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return part;
+  });
+}
+
+function renderGuideContent(markdown: string): React.ReactNode[] {
+  const blocks = markdown.trim().split(/\n\s*\n/);
+  return blocks.map((block, idx) => {
+    const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (lines.length === 0) return null;
+
+    if (lines.length === 1 && lines[0].startsWith("### ")) {
+      return (
+        <h3 key={idx} className="pt-2 text-lg font-bold text-[#40243B]">
+          {renderInlineBold(lines[0].slice(4))}
+        </h3>
+      );
+    }
+    if (lines.length === 1 && lines[0].startsWith("## ")) {
+      return (
+        <h2 key={idx} className="pt-3 text-xl font-bold text-[#1c1917]">
+          {renderInlineBold(lines[0].slice(3))}
+        </h2>
+      );
+    }
+    if (lines.every((l) => l.startsWith("- "))) {
+      return (
+        <ul key={idx} className="list-disc space-y-2 pl-5 text-[#44403c]">
+          {lines.map((l, li) => (
+            <li key={li}>{renderInlineBold(l.slice(2))}</li>
+          ))}
+        </ul>
+      );
+    }
+    if (lines.every((l) => /^\d+\.\s+/.test(l))) {
+      return (
+        <ol key={idx} className="list-decimal space-y-2.5 pl-5 text-[#44403c]">
+          {lines.map((l, li) => (
+            <li key={li}>{renderInlineBold(l.replace(/^\d+\.\s+/, ""))}</li>
+          ))}
+        </ol>
+      );
+    }
+    return (
+      <p key={idx} className="leading-relaxed text-[#44403c]">
+        {renderInlineBold(lines.join(" "))}
+      </p>
+    );
+  });
+}
+
 export default async function GuideDetailPage({
   params,
 }: {
@@ -76,12 +136,33 @@ export default async function GuideDetailPage({
     },
   };
 
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: BRAND_CONFIG.siteUrl },
+      { "@type": "ListItem", position: 2, name: "Guides", item: `${BRAND_CONFIG.siteUrl}/guides` },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: article.title,
+        item: `${BRAND_CONFIG.siteUrl}/guides/${article.slug}`,
+      },
+    ],
+  };
+
   return (
     <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(articleJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, "\\u003c"),
         }}
       />
       <Link
@@ -103,8 +184,8 @@ export default async function GuideDetailPage({
         <p className="mt-3 text-base text-[#57534e]">{article.excerpt}</p>
       </header>
 
-      <div className="mt-6 space-y-4 text-sm leading-relaxed text-[#1c1917] whitespace-pre-line">
-        {article.content}
+      <div className="mt-6 space-y-4 text-sm leading-relaxed text-[#1c1917]">
+        {renderGuideContent(article.content)}
       </div>
 
       <AdSlot

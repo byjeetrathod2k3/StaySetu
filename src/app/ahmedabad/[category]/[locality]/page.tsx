@@ -86,17 +86,60 @@ export default async function AhmedabadLocalityOrLandmarkPage({
       sort: "distance",
       limit: 24,
     });
+    const lmTitle = `PGs & Hostels near ${lm.name}`;
+    const lmCollectionJsonLd = {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: lmTitle,
+      description:
+        lm.description ||
+        `Browse PGs, hostels, and rooms near ${lm.name} in Ahmedabad sorted by distance.`,
+      url: `${BRAND_CONFIG.siteUrl}/ahmedabad/pg-near/${lm.slug}`,
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: result.items.length,
+        itemListElement: result.items.slice(0, 12).map((item, idx) => ({
+          "@type": "ListItem",
+          position: idx + 1,
+          url: `${BRAND_CONFIG.siteUrl}/property/${item.slug}`,
+          name: item.title,
+        })),
+      },
+    };
+    const lmBreadcrumbJsonLd = {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: BRAND_CONFIG.siteUrl },
+        { "@type": "ListItem", position: 2, name: "Ahmedabad", item: `${BRAND_CONFIG.siteUrl}/ahmedabad` },
+        { "@type": "ListItem", position: 3, name: lm.name, item: `${BRAND_CONFIG.siteUrl}/ahmedabad/pg-near/${lm.slug}` },
+      ],
+    };
     return (
-      <SearchExperience
-        initialItems={result.items}
-        total={result.total}
-        page={result.page}
-        totalPages={result.totalPages}
-        localities={localities.map((l) => ({ slug: l.slug, name: l.name }))}
-        initialFilters={{ landmark: lm.slug, sort: "distance" }}
-        pageTitle={`PGs & Hostels near ${lm.name}`}
-        pageSubtitle={lm.description || `Sorted by distance from ${lm.name}, Ahmedabad.`}
-      />
+      <>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(lmCollectionJsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(lmBreadcrumbJsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
+        <SearchExperience
+          initialItems={result.items}
+          total={result.total}
+          page={result.page}
+          totalPages={result.totalPages}
+          localities={localities.map((l) => ({ slug: l.slug, name: l.name }))}
+          initialFilters={{ landmark: lm.slug, sort: "distance" }}
+          pageTitle={lmTitle}
+          pageSubtitle={lm.description || `Sorted by distance from ${lm.name}, Ahmedabad.`}
+        />
+      </>
     );
   }
 

@@ -5,12 +5,21 @@ import { SearchExperience } from "@/components/search/SearchExperience";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Map Search — PGs & Hostels in Ahmedabad",
-  description:
-    "Explore verified PGs, hostels, and shared apartments on an interactive OpenStreetMap view of Ahmedabad.",
-  alternates: { canonical: "/map" },
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const sp = await searchParams;
+  const hasFilters = Object.keys(sp).length > 0;
+  return {
+    title: "Map Search — PGs & Hostels in Ahmedabad",
+    description:
+      "Explore verified PGs, hostels, and shared apartments on an interactive OpenStreetMap view of Ahmedabad.",
+    robots: hasFilters ? { index: false, follow: true } : { index: true, follow: true },
+    alternates: { canonical: "/map" },
+  };
+}
 
 export default async function MapSearchPage({
   searchParams,

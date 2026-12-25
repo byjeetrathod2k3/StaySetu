@@ -1405,22 +1405,29 @@ export async function seedDatabase(
           "Compare rent ranges, metro access, food options, and college proximity across Ahmedabad's top student neighbourhoods.",
         content: `## Choosing the Right Student Neighbourhood in Ahmedabad
 
-Ahmedabad's student population clusters around three major corridors:
+Picking a PG or hostel in Ahmedabad comes down to three practical trade-offs: daily commute time to your campus, whether meals are included in the rent, and how much you want to spend per month. Most student accommodations cluster around three distinct corridors.
 
 ### 1. Navrangpura & University Area (PIN 380009)
-- **Best for:** Gujarat University, CEPT, L.D. College of Engineering, St. Xavier's, and H.L. College.
-- **Typical PG Rent:** ₹6,500 – ₹13,500/month (with meals).
-- **Transit:** Blue Line Metro (Gujarat University & Commerce Six Road stations) plus frequent AMTS/BRTS routes.
+- **Best for:** Students at Gujarat University, CEPT University, L.D. College of Engineering, St. Xavier's College, and H.L. College of Commerce.
+- **Typical PG Rent:** ₹6,500 – ₹13,500/month depending on sharing (triple, double, or single) and AC availability.
+- **Transit:** Direct Blue Line Metro access at Gujarat University and Commerce Six Road stations, plus frequent AMTS and BRTS buses along CG Road and University Road.
+- **What to expect:** High walkability to libraries, coaching centres, and tiffin services. Older buildings may have stricter gate timings and separate AC sub-meters.
 
 ### 2. Vastrapur & Satellite (PIN 380015)
-- **Best for:** IIM Ahmedabad, design/management students, and coaching institutes.
+- **Best for:** IIM Ahmedabad, management/design students, and coaching institute aspirants near Drive-In Road and Shivranjani.
 - **Typical PG Rent:** ₹7,000 – ₹14,500/month.
-- **Highlights:** Vibrant cafés, Vastrapur Lake, and easy access to SG Highway.
+- **Highlights:** Abundant cafés, Vastrapur Lake, supermarkets, and quick access to SG Highway.
+- **Trade-off:** Rents are noticeably higher than Chandkheda or Sabarmati, especially for single or AC twin-sharing rooms.
 
 ### 3. Chandkheda & Motera (PIN 382424 / 380005)
-- **Best for:** GTU, VGEC, and students commuting toward Gandhinagar (PDEU / DAIICT).
-- **Typical PG Rent:** ₹4,500 – ₹9,500/month.
-- **Transit:** Red Line Metro from Motera Stadium.`,
+- **Best for:** GTU, Vishwakarma Government Engineering College (VGEC), and students commuting north toward Gandhinagar campuses.
+- **Typical PG Rent:** ₹4,500 – ₹9,500/month, making it one of the most budget-friendly student zones in the city.
+- **Transit:** Red Line Metro connectivity from Motera Stadium and Sabarmati stations.
+
+### How to Decide Quickly
+- **If you want zero commute to Gujarat University/CEPT:** Start in Navrangpura or Gulbai Tekra.
+- **If you want lower monthly rent without sacrificing Metro access:** Compare Naranpura, Sabarmati, and Chandkheda along the Red Line.
+- **Before paying any advance:** Always visit the room in person and confirm written terms directly with the owner or warden.`,
         category: "guide",
         citySlug: "ahmedabad",
         readingTimeMins: 5,
@@ -1434,11 +1441,21 @@ Ahmedabad's student population clusters around three major corridors:
           "How to pick a budget-friendly PG along the Red or Blue Metro lines instead of paying peak SG Highway rents.",
         content: `## Smart Renting Along Ahmedabad Metro Corridors
 
-If you work on SG Highway or study in Navrangpura, living 10–15 minutes away along a Metro corridor can save ₹2,000–₹4,000/month.
+If your college is in Navrangpura or your office is near SG Highway or Ashram Road, you do not always have to pay peak-locality rents. Choosing a PG or shared flat within a 10–15 minute walk or auto ride of an Ahmedabad Metro station can reduce monthly rent by ₹2,000–₹4,000 while keeping your commute predictable.
 
-- **Blue Line (Thaltej Gam ↔ Vastral Gam):** Connects Thaltej, Gurukul Road, Gujarat University, Commerce Six Road, Old High Court, and Kalupur Railway Station.
-- **Red Line (APMC ↔ Motera Stadium):** Connects Paldi, Ashram Road, Usmanpura, Naranpura (AEC), Sabarmati, and Motera.
-- **Interchange Tip:** Old High Court station lets you switch seamlessly between North-South and East-West lines.`,
+### Blue Line (East–West Corridor: Thaltej Gam ↔ Vastral Gam)
+- **Key Student & Work Stops:** Thaltej, Doordarshan Kendra, Gurukul Road, Gujarat University, Commerce Six Road, Stadium, Old High Court, and Kalupur Railway Station.
+- **Smart Residential Picks:** Look at **Naranpura**, **Gurukul**, or **Vastral** if Navrangpura and Thaltej PGs exceed your budget.
+
+### Red Line (North–South Corridor: APMC ↔ Motera Stadium)
+- **Key Stops:** Paldi, Gandhigram, Old High Court, Usmanpura, Vijay Nagar, Wadaj, Ranip, Sabarmati, and Motera Stadium.
+- **Smart Residential Picks:** **Paldi** and **Sabarmati** offer quieter residential lanes and lower per-bed rents compared to CG Road or Prahlad Nagar.
+
+### Using the Old High Court Interchange
+- **Why it matters:** Old High Court is the interchange connecting the North–South Red Line and East–West Blue Line. Living anywhere near a Red Line station lets you reach Gujarat University or Thaltej with one simple platform transfer.
+
+### Practical Last-Mile Check
+- Before finalizing a PG, test the actual walk from the nearest Metro gate to the building entrance after 8:00 PM to check street lighting and shared-auto availability.`,
         category: "transit",
         citySlug: "ahmedabad",
         readingTimeMins: 4,
@@ -1452,14 +1469,140 @@ If you work on SG Highway or study in Navrangpura, living 10–15 minutes away a
           "Verify electricity sub-meters, notice periods, pure-veg/non-veg kitchen rules, and water supply before finalizing your stay.",
         content: `## Protect Yourself Before Moving In
 
-1. **Confirm Deposit Refund Terms:** Get the notice period (usually 30 days) and deduction rules in writing.
-2. **Check Electricity Billing:** Ask whether AC usage is billed separately via a room sub-meter and at what per-unit rate.
-3. **Inspect Water & Backup:** Verify RO drinking water availability and summer power backup.
-4. **Verify Food Timings & Weekend Meals:** Check if Sunday dinner or lunch tiffins are included.
-5. **Never Pay Without Visiting:** Always inspect the exact room and meet the owner or authorized warden first.`,
+Paying a security deposit before verifying the room and written terms is the most common source of PG disputes. Use this 12-point inspection checklist during your in-person visit in Ahmedabad:
+
+1. **Confirm Deposit Amount & Refund Timeline:** Most Ahmedabad PGs ask for 1 month's rent as security deposit. Ask how many days after checkout the deposit is refunded and whether bank transfer is used.
+
+2. **Get Notice Period Rules in Writing:** Standard notice periods are 15 to 30 days. Clarify whether leaving mid-month forfeits the full month's rent or is pro-rated.
+
+3. **Check AC & Electricity Sub-Meter Rates:** Non-AC beds often include basic fan/light electricity, while AC rooms almost always charge separately per unit via a room sub-meter. Confirm the per-unit rate before moving in.
+
+4. **Inspect Water Quality & Summer Supply:** Ask whether RO drinking water is available on every floor and whether municipal/borewell water runs reliably during peak April–June summer afternoons.
+
+5. **Verify Meal Timings, Quality & Weekend Rules:** Confirm how many meals are included (2 vs 3), whether lunch tiffins are packed for college/office hours, and whether Sunday dinner is served.
+
+6. **Test Wi-Fi Speed Inside the Room:** Stand inside the actual room you will occupy (not the reception desk) and test mobile signal plus Wi-Fi stability if you attend online classes or work from home.
+
+7. **Check Gate Curfew & Visitor Policies:** Many Boys and Girls PGs in Navrangpura, Paldi, and Satellite enforce late-evening entry rules or biometric attendance. Verify these match your schedule.
+
+8. **Inspect Bathroom Ventilation & Cleaning Frequency:** Ask how often rooms and shared washrooms are cleaned and whether housekeeping is included in the monthly rent.
+
+9. **Verify Laundry & Ironing Arrangements:** Confirm whether a washing machine is shared on the terrace/utility area or if laundry is outsourced at an extra monthly charge.
+
+10. **Check Two-Wheeler Parking & Security:** If you ride a scooter or bike, verify covered parking availability, CCTV coverage at the entrance, and whether parking incurs an extra fee.
+
+11. **Inspect Lockers, Mattresses & Power Backup:** Check that cupboards have working locks, mattresses are clean, and inverter/DG backup covers fans and Wi-Fi routers during power cuts.
+
+12. **Never Pay an Advance Without Visiting:** Always inspect the exact bed and room in daylight, meet the owner or authorized warden, and insist on a written/UPI receipt referencing the property name.
+
+*Note: This checklist is for general informational purposes only and is not legal advice. StaySetu is a free discovery directory and does not act as a broker, landlord, or escrow agent. Consult a qualified legal professional if you need a formal rental or leave-and-license agreement.*`,
         category: "safety",
         citySlug: "ahmedabad",
         readingTimeMins: 6,
+        isPublished: true,
+      },
+      {
+        id: "art_4",
+        slug: "gtu-chandkheda-motera-pg-guide",
+        title: "GTU & VGEC Chandkheda PG Guide: Budget Stays, Red Line Metro & Daily Commute",
+        excerpt:
+          "How engineering students around GTU and VGEC Chandkheda can compare PGs, hostels, and shared flats in Chandkheda, Motera, and Sabarmati.",
+        content: `## Finding Student Stays Around Chandkheda & Motera
+
+Chandkheda (PIN 382424) and neighbouring Motera (PIN 380005) form Ahmedabad's primary northern student hub, serving GTU, VGEC, and students who also commute toward Gandhinagar.
+
+### Typical Monthly Budgets
+- **Triple/Four-Sharing Non-AC PG:** Roughly ₹4,500 – ₹6,500/month, often including basic meals.
+- **Double-Sharing AC PG or Hostel:** Roughly ₹7,000 – ₹9,500/month (with AC electricity frequently billed via sub-meter).
+- **2BHK/3BHK Shared Flat:** Splitting a flat with classmates can lower per-person rent, though you will manage cooking, Wi-Fi, and utility bills separately.
+
+### Neighbourhood Comparison
+- **Chandkheda (Near Visat Circle / IOC Road):** Closest to VGEC and GTU; plenty of budget messes, stationery shops, and student PGs.
+- **Motera:** Direct access to the Red Line Metro (Motera Stadium station) and newer apartment societies.
+- **Sabarmati:** Slightly closer to central Ahmedabad with quick BRTS and Red Line Metro connections.
+
+### Practical Checks Before Moving In
+- Confirm whether college-hour lunch tiffins are packed on weekdays.
+- Check summer water availability and inverter backup for study hours.
+- Verify the exact walking or shared-auto time to your campus gate during morning peak hours.`,
+        category: "guide",
+        citySlug: "ahmedabad",
+        readingTimeMins: 4,
+        isPublished: true,
+      },
+      {
+        id: "art_5",
+        slug: "sg-highway-prahlad-nagar-coliving-vs-pg-guide",
+        title: "SG Highway, Prahlad Nagar & Bodakdev: Co-Living vs PG Guide for Working Professionals",
+        excerpt:
+          "Compare plug-and-play co-living spaces, private rooms, and traditional PGs near Ahmedabad's major corporate and IT corridors.",
+        content: `## Choosing Between Co-Living, Private Rooms & PGs Near SG Highway
+
+Working professionals along SG Highway, Prahlad Nagar, Makarba, and Bodakdev usually weigh convenience against monthly cost. Each format fits a different routine.
+
+### 1. Traditional PGs
+- **Best for:** Early-career professionals prioritizing lower monthly cost and included meals.
+- **Typical Rent:** ₹7,500 – ₹12,500/month depending on sharing and AC.
+- **Watch-outs:** Fixed meal timings, guest restrictions, and gate rules that may not suit late shifts.
+
+### 2. Co-Living Spaces
+- **Best for:** Professionals who want zero-curfew access, housekeeping, high-speed Wi-Fi, and flexible single/twin rooms without buying furniture.
+- **Typical Rent:** ₹10,000 – ₹18,000+/month; food is often optional or pay-per-meal.
+- **Watch-outs:** Check lock-in periods, notice period rules, and separate electricity/maintenance charges in writing.
+
+### 3. Private Rooms in Shared Flats
+- **Best for:** Remote/hybrid workers needing a quiet room and full kitchen control.
+- **Budget Tip:** Look one neighbourhood inward—such as **Vejalpur**, **Jodhpur**, or **Naranpura**—if Prahlad Nagar and Bodakdev rents stretch your budget.`,
+        category: "guide",
+        citySlug: "ahmedabad",
+        readingTimeMins: 5,
+        isPublished: true,
+      },
+      {
+        id: "art_6",
+        slug: "navrangpura-gujarat-university-accommodation-guide",
+        title: "Navrangpura & Gujarat University Corridor: Hostels, PGs & Shared Flats Compared",
+        excerpt:
+          "A practical breakdown of sub-localities around Gujarat University, CEPT, and LD Engineering for students and interns.",
+        content: `## Navigating the Navrangpura Student Belt (PIN 380009)
+
+Navrangpura is Ahmedabad's busiest academic neighbourhood, surrounded by Gujarat University, CEPT University, L.D. College of Engineering, St. Xavier's College, and H.L. College of Commerce.
+
+### Sub-Areas to Know
+- **University Road & Vijay Cross Road:** Shortest walk to Gujarat University and CEPT; higher demand means rooms fill quickly before July/August admissions.
+- **Commerce Six Road & CG Road Lanes:** Strong Blue Line Metro access, coaching institutes, and tiffin options.
+- **Gulbai Tekra & Panjrapole:** Quieter residential pockets with a mix of independent PGs and shared 2BHK flats.
+
+### How to Avoid Common Surprises
+- **Ask about sub-meter billing:** Many Navrangpura PGs quote a base rent without AC electricity.
+- **Check noise & ventilation:** Properties facing main crossroads can be noisy; inspect the exact room window and ventilation before committing.
+- **Compare total monthly cost:** Use StaySetu's free Cost Calculator under Tools to add laundry, tiffin, and AC units before comparing two PGs.`,
+        category: "guide",
+        citySlug: "ahmedabad",
+        readingTimeMins: 5,
+        isPublished: true,
+      },
+      {
+        id: "art_7",
+        slug: "gift-city-commute-ahmedabad-pg-localities",
+        title: "GIFT City Commuters: Best Ahmedabad Localities & Transit Routes for Daily Travel",
+        excerpt:
+          "Where GIFT City interns and professionals stay in North Ahmedabad to balance rent, city amenities, and daily commute time.",
+        content: `## Balancing GIFT City Commute with Ahmedabad Living
+
+Many professionals and interns working in GIFT City prefer staying in North Ahmedabad—especially if they want urban cafés, hospitals, and weekend connectivity—while keeping their morning commute manageable.
+
+### Top North Ahmedabad Base Localities
+- **Chandkheda (PIN 382424):** Positioned right along the northern exit toward Gandhinagar, offering affordable PGs, shared flats, and quick highway access.
+- **Motera (PIN 380005):** Combines Red Line Metro access back into central Ahmedabad with modern residential societies.
+- **Sabarmati & Ranip:** Slightly farther south, useful if you want lower rents and direct Red Line Metro or BRTS links.
+
+### Commute & Budget Checks
+- Test your exact door-to-office travel mode (company shuttle, Metro + feeder, or two-wheeler) during weekday morning hours before signing a 6- or 11-month stay.
+- Confirm whether covered two-wheeler or car parking is included if you drive daily to Gandhinagar.`,
+        category: "transit",
+        citySlug: "ahmedabad",
+        readingTimeMins: 4,
         isPublished: true,
       },
     ])
