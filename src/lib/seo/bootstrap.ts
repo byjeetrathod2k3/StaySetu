@@ -403,10 +403,10 @@ const SEO_DDL_STATEMENTS = [
 
 export async function ensureSeoSchema(db: DbInstance): Promise<void> {
   try {
-    // Fast 1-round-trip probe: if the latest SEO table & column exist, skip 30+ DDL round-trips
+    // Fast 1-round-trip probe: verify latest SEO columns & tables exist
     await db.execute(
       sql.raw(
-        `SELECT a.status, s.id FROM articles a LEFT JOIN seo_automation_settings s ON s.id = 'default' LIMIT 1`
+        `SELECT a.status, s.id, s.max_auto_publish_per_day FROM articles a LEFT JOIN seo_automation_settings s ON s.id = 'default' LIMIT 1`
       )
     );
     await db.execute(sql.raw(`SELECT id FROM seo_redirects LIMIT 1`));

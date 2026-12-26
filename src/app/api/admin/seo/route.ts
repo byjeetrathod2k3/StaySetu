@@ -114,8 +114,10 @@ export async function GET() {
       }
     );
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed to load SEO workspace";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    const baseMsg = err instanceof Error ? err.message : "Failed to load SEO workspace";
+    const causeMsg =
+      err instanceof Error && err.cause instanceof Error ? ` | Cause: ${err.cause.message}` : "";
+    return NextResponse.json({ error: `${baseMsg}${causeMsg}` }, { status: 500 });
   }
 }
 
