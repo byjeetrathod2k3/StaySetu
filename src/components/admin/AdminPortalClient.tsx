@@ -27,6 +27,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { AdminGovernancePanel } from "@/components/admin/AdminGovernancePanel";
 import { ExcelImportDashboard } from "@/components/admin/ExcelImportDashboard";
+import { SeoGrowthSuite } from "@/components/admin/seo/SeoGrowthSuite";
 import { PropertyPhotoManager } from "@/components/owner/PropertyPhotoManager";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -1045,71 +1046,33 @@ export function AdminPortalClient({
 
           {/* Content & SEO */}
           {section === "seo" && (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <form
-                onSubmit={handleCreateArticle}
-                className="rounded-xl border border-[#E7E0D7] bg-white p-5 space-y-3"
-              >
-                <h2 className="text-base font-bold text-[#40243B]">
-                  Publish New Guide Article
-                </h2>
-                <Input
-                  required
-                  placeholder="Article Title"
-                  value={artTitle}
-                  onChange={(e) => setArtTitle(e.target.value)}
-                />
-                <Input
-                  required
-                  placeholder="Short excerpt"
-                  value={artExcerpt}
-                  onChange={(e) => setArtExcerpt(e.target.value)}
-                />
-                <Textarea
-                  required
-                  rows={4}
-                  placeholder="Markdown / article body..."
-                  value={artContent}
-                  onChange={(e) => setArtContent(e.target.value)}
-                />
-                <Button type="submit" size="sm">
-                  Publish Guide
-                </Button>
-              </form>
-
-              <div className="rounded-xl border border-[#E7E0D7] bg-white p-5 space-y-4">
-                <h2 className="text-base font-bold text-[#40243B]">
-                  SEO 301 Redirect Manager
-                </h2>
-                <form onSubmit={handleCreateRedirect} className="flex gap-2">
-                  <Input
-                    required
-                    placeholder="/old-path"
-                    value={sourcePath}
-                    onChange={(e) => setSourcePath(e.target.value)}
-                    className="text-xs"
-                  />
-                  <Input
-                    required
-                    placeholder="/new-path"
-                    value={targetPath}
-                    onChange={(e) => setTargetPath(e.target.value)}
-                    className="text-xs"
-                  />
-                  <Button type="submit" size="sm">
-                    Add
-                  </Button>
-                </form>
-                <ul className="divide-y divide-[#E7E0D7] text-xs">
-                  {redirects.map((r) => (
-                    <li key={r.id} className="flex justify-between py-2 font-mono">
-                      <span>{r.sourcePath} → {r.targetPath}</span>
-                      <Badge variant="outline">{r.statusCode}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
+            <SeoGrowthSuite
+              redirects={redirects}
+              onAddRedirect={async (src, tgt) => {
+                const res = await fetch("/api/admin/moderation", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    action: "create_redirect",
+                    sourcePath: src,
+                    targetPath: tgt,
+                  }),
+                });
+                if (res.ok) {
+                  setRedirects((prev) => [
+                    {
+                      id: `red_${Date.now()}`,
+                      sourcePath: src,
+                      targetPath: tgt,
+                      statusCode: 301,
+                      isActive: true,
+                    },
+                    ...prev,
+                  ]);
+                  setMsg("301 SEO Redirect added.");
+                }
+              }}
+            />
           )}
 
           {/* Advertisements */}

@@ -328,6 +328,45 @@ export const moderationReports = pgTable("moderation_reports", {
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
 });
 
+export const seoAuthors = pgTable("seo_authors", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  roleTitle: text("role_title").notNull().default("Editorial Researcher"),
+  bio: text("bio").notNull().default(""),
+  avatarUrl: text("avatar_url"),
+  credentials: text("credentials"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const seoCategories = pgTable("seo_categories", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  parentId: text("parent_id"),
+  displayOrder: integer("display_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const seoClusters = pgTable("seo_clusters", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  pillarTitle: text("pillar_title").notNull(),
+  pillarUrl: text("pillar_url").notNull(),
+  description: text("description").notNull().default(""),
+  targetAudience: text("target_audience")
+    .notNull()
+    .default("Students & Working Professionals in Ahmedabad"),
+  primaryIntent: text("primary_intent").notNull().default("commercial"),
+  status: text("status").notNull().default("active"),
+  authorityScore: integer("authority_score").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const articles = pgTable("articles", {
   id: text("id").primaryKey(),
   slug: text("slug").notNull().unique(),
@@ -339,6 +378,34 @@ export const articles = pgTable("articles", {
   readingTimeMins: integer("reading_time_mins").notNull().default(5),
   isPublished: boolean("is_published").notNull().default(true),
   publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+  status: text("status").notNull().default("published"),
+  seoTitle: text("seo_title"),
+  metaDescription: text("meta_description"),
+  canonicalUrl: text("canonical_url"),
+  focusKeyword: text("focus_keyword"),
+  secondaryKeywords: text("secondary_keywords").notNull().default("[]"),
+  tags: text("tags").notNull().default("[]"),
+  clusterId: text("cluster_id").references(() => seoClusters.id, {
+    onDelete: "set null",
+  }),
+  authorId: text("author_id").references(() => seoAuthors.id, {
+    onDelete: "set null",
+  }),
+  categoryId: text("category_id").references(() => seoCategories.id, {
+    onDelete: "set null",
+  }),
+  featuredImageUrl: text("featured_image_url"),
+  featuredImageAlt: text("featured_image_alt"),
+  schemaType: text("schema_type").notNull().default("Article"),
+  faqJson: text("faq_json").notNull().default("[]"),
+  internalLinksJson: text("internal_links_json").notNull().default("[]"),
+  seoScore: integer("seo_score").notNull().default(0),
+  readabilityScore: integer("readability_score").notNull().default(0),
+  originalityScore: integer("originality_score").notNull().default(100),
+  wordCount: integer("word_count").notNull().default(0),
+  generationSource: text("generation_source").notNull().default("manual"),
+  scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const adPlacements = pgTable("ad_placements", {
@@ -555,4 +622,154 @@ export const dataRightsRequests = pgTable("data_rights_requests", {
   handledBy: text("handled_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const articleRevisions = pgTable("article_revisions", {
+  id: text("id").primaryKey(),
+  articleId: text("article_id")
+    .notNull()
+    .references(() => articles.id, { onDelete: "cascade" }),
+  versionNumber: integer("version_number").notNull().default(1),
+  title: text("title").notNull(),
+  excerpt: text("excerpt").notNull(),
+  content: text("content").notNull(),
+  seoTitle: text("seo_title"),
+  metaDescription: text("meta_description"),
+  changeSummary: text("change_summary"),
+  editedBy: text("edited_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const seoKeywords = pgTable("seo_keywords", {
+  id: text("id").primaryKey(),
+  primaryKeyword: text("primary_keyword").notNull().unique(),
+  secondaryKeywords: text("secondary_keywords").notNull().default("[]"),
+  searchIntent: text("search_intent").notNull().default("informational"),
+  relatedQuestions: text("related_questions").notNull().default("[]"),
+  targetAudience: text("target_audience")
+    .notNull()
+    .default("Students & Professionals"),
+  geoRelevance: text("geo_relevance").notNull().default("Ahmedabad, Gujarat"),
+  clusterId: text("cluster_id").references(() => seoClusters.id, {
+    onDelete: "set null",
+  }),
+  suggestedContentType: text("suggested_content_type").notNull().default("guide"),
+  targetUrl: text("target_url"),
+  status: text("status").notNull().default("discovered"),
+  opportunityScore: integer("opportunity_score").notNull().default(50),
+  searchVolume: integer("search_volume"),
+  difficulty: integer("difficulty"),
+  dataSource: text("data_source").notNull().default("internal_gap_analysis"),
+  verifiedMetrics: boolean("verified_metrics").notNull().default(false),
+  notes: text("notes"),
+  discoveredAt: timestamp("discovered_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const seoPages = pgTable("seo_pages", {
+  id: text("id").primaryKey(),
+  path: text("path").notNull().unique(),
+  pageType: text("page_type").notNull().default("landing"),
+  title: text("title").notNull(),
+  seoTitle: text("seo_title"),
+  metaDescription: text("meta_description"),
+  h1Heading: text("h1_heading"),
+  canonicalUrl: text("canonical_url"),
+  introContent: text("intro_content"),
+  faqJson: text("faq_json").notNull().default("[]"),
+  schemaType: text("schema_type").notNull().default("CollectionPage"),
+  indexable: boolean("indexable").notNull().default(true),
+  clusterId: text("cluster_id").references(() => seoClusters.id, {
+    onDelete: "set null",
+  }),
+  lastAuditedAt: timestamp("last_audited_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const seoCompetitors = pgTable("seo_competitors", {
+  id: text("id").primaryKey(),
+  domain: text("domain").notNull().unique(),
+  name: text("name").notNull(),
+  focusAreas: text("focus_areas").notNull().default("[]"),
+  strengths: text("strengths").notNull().default("[]"),
+  contentGaps: text("content_gaps").notNull().default("[]"),
+  notes: text("notes"),
+  lastAnalyzedAt: timestamp("last_analyzed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const seoInternalLinks = pgTable("seo_internal_links", {
+  id: text("id").primaryKey(),
+  sourcePath: text("source_path").notNull(),
+  targetPath: text("target_path").notNull(),
+  anchorText: text("anchor_text").notNull(),
+  contextSnippet: text("context_snippet"),
+  linkType: text("link_type").notNull().default("contextual"),
+  status: text("status").notNull().default("recommended"),
+  priority: integer("priority").notNull().default(50),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const seoAuditSnapshots = pgTable("seo_audit_snapshots", {
+  id: text("id").primaryKey(),
+  overallScore: integer("overall_score").notNull().default(0),
+  totalUrls: integer("total_urls").notNull().default(0),
+  indexableUrls: integer("indexable_urls").notNull().default(0),
+  issuesCount: integer("issues_count").notNull().default(0),
+  criticalCount: integer("critical_count").notNull().default(0),
+  warningCount: integer("warning_count").notNull().default(0),
+  findingsJson: text("findings_json").notNull().default("[]"),
+  createdBy: text("created_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const seoSearchMetrics = pgTable("seo_search_metrics", {
+  id: text("id").primaryKey(),
+  source: text("source").notNull().default("gsc"),
+  metricDate: text("metric_date").notNull(),
+  pagePath: text("page_path").notNull(),
+  query: text("query"),
+  clicks: integer("clicks").notNull().default(0),
+  impressions: integer("impressions").notNull().default(0),
+  ctr: doublePrecision("ctr").notNull().default(0),
+  avgPosition: doublePrecision("avg_position").notNull().default(0),
+  device: text("device").notNull().default("all"),
+  country: text("country").notNull().default("IND"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const seoAutomationSettings = pgTable("seo_automation_settings", {
+  id: text("id").primaryKey(),
+  approvalMode: text("approval_mode").notNull().default("manual_approval"),
+  timezone: text("timezone").notNull().default("Asia/Kolkata"),
+  publishingFrequency: text("publishing_frequency").notNull().default("daily"),
+  preferredPublishTime: text("preferred_publish_time").notNull().default("09:00"),
+  dailyKeywordDiscovery: boolean("daily_keyword_discovery").notNull().default(true),
+  dailyContentGeneration: boolean("daily_content_generation").notNull().default(true),
+  weeklyTechnicalAudit: boolean("weekly_technical_audit").notNull().default(true),
+  weeklyInternalLinkAudit: boolean("weekly_internal_link_audit").notNull().default(true),
+  monthlyContentRefresh: boolean("monthly_content_refresh").notNull().default(true),
+  minSeoScore: integer("min_seo_score").notNull().default(75),
+  minReadabilityScore: integer("min_readability_score").notNull().default(60),
+  minOriginalityScore: integer("min_originality_score").notNull().default(80),
+  maxAutoPublishPerDay: integer("max_auto_publish_per_day").notNull().default(1),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const seoJobRuns = pgTable("seo_job_runs", {
+  id: text("id").primaryKey(),
+  jobType: text("job_type").notNull(),
+  status: text("status").notNull().default("completed"),
+  triggerSource: text("trigger_source").notNull().default("manual"),
+  summary: text("summary").notNull(),
+  detailsJson: text("details_json").notNull().default("{}"),
+  itemsProcessed: integer("items_processed").notNull().default(0),
+  errorMessage: text("error_message"),
+  retryCount: integer("retry_count").notNull().default(0),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
 });
