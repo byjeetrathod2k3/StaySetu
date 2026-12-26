@@ -729,11 +729,21 @@ export async function getPublishedArticles(): Promise<ArtRow[]> {
       return (data || []).map((r) => mapSupabaseArticle(r as Record<string, unknown>));
     }
     const db = await getDb();
-    return db
-      .select()
-      .from(schema.articles)
-      .where(eq(schema.articles.isPublished, true))
-      .orderBy(desc(schema.articles.publishedAt));
+    try {
+      return await db
+        .select()
+        .from(schema.articles)
+        .where(eq(schema.articles.isPublished, true))
+        .orderBy(desc(schema.articles.publishedAt));
+    } catch {
+      const { ensureSeoSchema } = await import("./seo/bootstrap");
+      await ensureSeoSchema(db);
+      return db
+        .select()
+        .from(schema.articles)
+        .where(eq(schema.articles.isPublished, true))
+        .orderBy(desc(schema.articles.publishedAt));
+    }
   });
 }
 
@@ -750,12 +760,23 @@ export async function getArticleBySlug(slug: string): Promise<ArtRow | null> {
     return data?.[0] ? mapSupabaseArticle(data[0] as Record<string, unknown>) : null;
   }
   const db = await getDb();
-  const rows = await db
-    .select()
-    .from(schema.articles)
-    .where(and(eq(schema.articles.slug, slug), eq(schema.articles.isPublished, true)))
-    .limit(1);
-  return rows[0] || null;
+  try {
+    const rows = await db
+      .select()
+      .from(schema.articles)
+      .where(and(eq(schema.articles.slug, slug), eq(schema.articles.isPublished, true)))
+      .limit(1);
+    return rows[0] || null;
+  } catch {
+    const { ensureSeoSchema } = await import("./seo/bootstrap");
+    await ensureSeoSchema(db);
+    const rows = await db
+      .select()
+      .from(schema.articles)
+      .where(and(eq(schema.articles.slug, slug), eq(schema.articles.isPublished, true)))
+      .limit(1);
+    return rows[0] || null;
+  }
 }
 
 export async function getRoommateProfiles() {

@@ -24,66 +24,71 @@ export async function GET() {
     return NextResponse.json({ error: "SEO admin permission required" }, { status: 403 });
   }
 
-  await ensureSeoBootstrap();
-  const db = await getDb();
+  try {
+    await ensureSeoBootstrap();
+    const db = await getDb();
 
-  const [
-    articles,
-    revisions,
-    keywords,
-    clusters,
-    authors,
-    categories,
-    pages,
-    competitors,
-    internalLinks,
-    audits,
-    searchMetrics,
-    settings,
-    jobRuns,
-    redirects,
-    analytics,
-  ] = await Promise.all([
-    db.select().from(schema.articles).orderBy(desc(schema.articles.updatedAt)),
-    db.select().from(schema.articleRevisions).orderBy(desc(schema.articleRevisions.createdAt)).limit(100),
-    db.select().from(schema.seoKeywords).orderBy(desc(schema.seoKeywords.opportunityScore)).limit(200),
-    db.select().from(schema.seoClusters).orderBy(schema.seoClusters.name),
-    db.select().from(schema.seoAuthors).orderBy(schema.seoAuthors.name),
-    db.select().from(schema.seoCategories).orderBy(schema.seoCategories.displayOrder),
-    db.select().from(schema.seoPages).orderBy(schema.seoPages.path),
-    db.select().from(schema.seoCompetitors).orderBy(desc(schema.seoCompetitors.createdAt)),
-    db.select().from(schema.seoInternalLinks).orderBy(desc(schema.seoInternalLinks.priority)).limit(150),
-    db.select().from(schema.seoAuditSnapshots).orderBy(desc(schema.seoAuditSnapshots.createdAt)).limit(15),
-    db.select().from(schema.seoSearchMetrics).orderBy(desc(schema.seoSearchMetrics.metricDate)).limit(100),
-    db.select().from(schema.seoAutomationSettings).where(eq(schema.seoAutomationSettings.id, "default")).limit(1),
-    db.select().from(schema.seoJobRuns).orderBy(desc(schema.seoJobRuns.startedAt)).limit(30),
-    db.select().from(schema.seoRedirects).orderBy(desc(schema.seoRedirects.createdAt)),
-    db.select().from(schema.analyticsEvents).orderBy(desc(schema.analyticsEvents.createdAt)).limit(200),
-  ]);
+    const [
+      articles,
+      revisions,
+      keywords,
+      clusters,
+      authors,
+      categories,
+      pages,
+      competitors,
+      internalLinks,
+      audits,
+      searchMetrics,
+      settings,
+      jobRuns,
+      redirects,
+      analytics,
+    ] = await Promise.all([
+      db.select().from(schema.articles).orderBy(desc(schema.articles.updatedAt)),
+      db.select().from(schema.articleRevisions).orderBy(desc(schema.articleRevisions.createdAt)).limit(100),
+      db.select().from(schema.seoKeywords).orderBy(desc(schema.seoKeywords.opportunityScore)).limit(200),
+      db.select().from(schema.seoClusters).orderBy(schema.seoClusters.name),
+      db.select().from(schema.seoAuthors).orderBy(schema.seoAuthors.name),
+      db.select().from(schema.seoCategories).orderBy(schema.seoCategories.displayOrder),
+      db.select().from(schema.seoPages).orderBy(schema.seoPages.path),
+      db.select().from(schema.seoCompetitors).orderBy(desc(schema.seoCompetitors.createdAt)),
+      db.select().from(schema.seoInternalLinks).orderBy(desc(schema.seoInternalLinks.priority)).limit(150),
+      db.select().from(schema.seoAuditSnapshots).orderBy(desc(schema.seoAuditSnapshots.createdAt)).limit(15),
+      db.select().from(schema.seoSearchMetrics).orderBy(desc(schema.seoSearchMetrics.metricDate)).limit(100),
+      db.select().from(schema.seoAutomationSettings).where(eq(schema.seoAutomationSettings.id, "default")).limit(1),
+      db.select().from(schema.seoJobRuns).orderBy(desc(schema.seoJobRuns.startedAt)).limit(30),
+      db.select().from(schema.seoRedirects).orderBy(desc(schema.seoRedirects.createdAt)),
+      db.select().from(schema.analyticsEvents).orderBy(desc(schema.analyticsEvents.createdAt)).limit(200),
+    ]);
 
-  return NextResponse.json({
-    articles,
-    revisions,
-    keywords,
-    clusters,
-    authors,
-    categories,
-    pages,
-    competitors,
-    internalLinks,
-    audits,
-    searchMetrics,
-    automationSettings: settings[0] || null,
-    jobRuns,
-    redirects,
-    integrations: getIntegrationStatuses(),
-    onSiteAnalytics: {
-      totalEvents: analytics.length,
-      guideViews: analytics.filter((e) => e.path?.startsWith("/guides")).length,
-      searchEvents: analytics.filter((e) => e.eventType === "search").length,
-      inquiryEvents: analytics.filter((e) => e.eventType === "inquiry").length,
-    },
-  });
+    return NextResponse.json({
+      articles,
+      revisions,
+      keywords,
+      clusters,
+      authors,
+      categories,
+      pages,
+      competitors,
+      internalLinks,
+      audits,
+      searchMetrics,
+      automationSettings: settings[0] || null,
+      jobRuns,
+      redirects,
+      integrations: getIntegrationStatuses(),
+      onSiteAnalytics: {
+        totalEvents: analytics.length,
+        guideViews: analytics.filter((e) => e.path?.startsWith("/guides")).length,
+        searchEvents: analytics.filter((e) => e.eventType === "search").length,
+        inquiryEvents: analytics.filter((e) => e.eventType === "inquiry").length,
+      },
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Failed to load SEO workspace";
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
 }
 
 export async function POST(req: NextRequest) {

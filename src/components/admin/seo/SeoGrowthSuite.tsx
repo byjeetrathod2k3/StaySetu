@@ -272,8 +272,12 @@ export function SeoGrowthSuite({
     setLoading(true);
     try {
       const res = await fetch("/api/admin/seo");
-      if (!res.ok) throw new Error("Failed to load SEO workspace");
-      const json = (await res.json()) as SeoDataPayload;
+      const json = (await res.json().catch(() => ({}))) as SeoDataPayload & {
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(json.error || `Failed to load SEO workspace (HTTP ${res.status})`);
+      }
       setData(json);
       if (json.automationSettings) {
         setApprovalMode(json.automationSettings.approvalMode);
