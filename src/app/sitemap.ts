@@ -128,9 +128,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const guideRoutes = articles.map((a) => ({
     url: `${base}/guides/${a.slug}`,
-    lastModified: a.publishedAt,
-    changeFrequency: "monthly" as const,
-    priority: 0.7,
+    lastModified: a.updatedAt || a.publishedAt,
+    changeFrequency: "weekly" as const,
+    priority: 0.75,
   }));
 
   return [

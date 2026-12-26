@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { getPublishedArticles } from "@/lib/queries";
+import { BRAND_CONFIG } from "@/config/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +17,47 @@ export const metadata: Metadata = {
 export default async function GuidesIndexPage() {
   const articles = await getPublishedArticles();
 
+  const collectionJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Ahmedabad Accommodation & PG Guides",
+    description:
+      "Research-backed guides on PGs, hostels, co-living, metro commutes, and tenant deposit safety in Ahmedabad.",
+    url: `${BRAND_CONFIG.siteUrl}/guides`,
+    mainEntity: {
+      "@type": "ItemList",
+      itemListElement: articles.map((art, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        url: `${BRAND_CONFIG.siteUrl}/guides/${art.slug}`,
+        name: art.title,
+      })),
+    },
+  };
+
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: BRAND_CONFIG.siteUrl },
+      { "@type": "ListItem", position: 2, name: "Guides", item: `${BRAND_CONFIG.siteUrl}/guides` },
+    ],
+  };
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(collectionJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <h1 className="text-3xl font-bold text-[#1c1917]">
         Ahmedabad Accommodation Guides
       </h1>

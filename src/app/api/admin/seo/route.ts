@@ -181,12 +181,21 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const status = String(body.status || "draft");
+      const allowedStatuses = new Set(["draft", "in_review", "scheduled", "published", "archived"]);
+      const rawStatus = String(body.status || "draft");
+      const status = allowedStatuses.has(rawStatus) ? rawStatus : "draft";
       const isPublished = status === "published";
       const seoTitle = body.seoTitle ? String(body.seoTitle).trim() : null;
       const metaDescription = body.metaDescription ? String(body.metaDescription).trim() : null;
       const focusKeyword = body.focusKeyword ? String(body.focusKeyword).trim() : null;
-      const featuredImageUrl = body.featuredImageUrl ? String(body.featuredImageUrl).trim() : null;
+      const rawImageUrl = body.featuredImageUrl ? String(body.featuredImageUrl).trim() : "";
+      if (rawImageUrl && !rawImageUrl.startsWith("/") && !rawImageUrl.startsWith("https://")) {
+        return NextResponse.json(
+          { error: "Featured image URL must be a relative path (/) or https:// URL." },
+          { status: 400 }
+        );
+      }
+      const featuredImageUrl = rawImageUrl || null;
       const featuredImageAlt = body.featuredImageAlt ? String(body.featuredImageAlt).trim() : null;
       const clusterId = body.clusterId ? String(body.clusterId) : null;
       const authorId = body.authorId ? String(body.authorId) : "auth_editorial";
@@ -496,25 +505,50 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "update_automation_settings") {
+      const allowedModes = new Set([
+        "manual_approval",
+        "scheduled_publishing",
+        "controlled_automation",
+      ]);
+      const rawMode = String(body.approvalMode || "manual_approval");
+      const approvalMode = allowedModes.has(rawMode) ? rawMode : "manual_approval";
+      const clampScore = (val: unknown, fallback: number) =>
+        Math.max(0, Math.min(100, Number(val) || fallback));
+      const maxAutoPublishPerDay = Math.max(1, Math.min(5, Number(body.maxAutoPublishPerDay) || 1));
+
       await db
         .update(schema.seoAutomationSettings)
         .set({
-          approvalMode: String(body.approvalMode || "manual_approval"),
-          timezone: String(body.timezone || "Asia/Kolkata"),
-          publishingFrequency: String(body.publishingFrequency || "daily"),
-          preferredPublishTime: String(body.preferredPublishTime || "09:00"),
+          approvalMode,
+          timezone: String(body.timezone || "Asia/Kolkata").slice(0, 64),
+          publishingFrequency: String(body.publishingFrequency || "daily").slice(0, 32),
+          preferredPublishTime: String(body.preferredPublishTime || "09:00").slice(0, 10),
           dailyKeywordDiscovery: Boolean(body.dailyKeywordDiscovery),
           dailyContentGeneration: Boolean(body.dailyContentGeneration),
           weeklyTechnicalAudit: Boolean(body.weeklyTechnicalAudit),
           weeklyInternalLinkAudit: Boolean(body.weeklyInternalLinkAudit),
           monthlyContentRefresh: Boolean(body.monthlyContentRefresh),
-          minSeoScore: Number(body.minSeoScore || 75),
-          minReadabilityScore: Number(body.minReadabilityScore || 60),
-          minOriginalityScore: Number(body.minOriginalityScore || 80),
-          maxAutoPublishPerDay: Number(body.maxAutoPublishPerDay || 1),
+          minSeoScore: clampScore(body.minSeoScore, 75),
+          minReadabilityScore: clampScore(body.minReadabilityScore, 60),
+          minOriginalityScore: clampScore(body.minOriginalityScore, 80),
+          maxAutoPublishPerDay,
           updatedAt: new Date(),
         })
         .where(eq(schema.seoAutomationSettings.id, "default"));
+
+      await db
+        .insert(schema.auditLogs)
+        .values({
+          id: newId("aud"),
+          actorId: user.id,
+          actorRole: user.role,
+          action: "seo_automation_settings_updated",
+          entityType: "seo_automation_settings",
+          entityId: "default",
+          details: JSON.stringify({ approvalMode, maxAutoPublishPerDay }),
+        })
+        .catch(() => {});
+
       return NextResponse.json({ ok: true });
     }
 
