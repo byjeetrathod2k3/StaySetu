@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -25,6 +25,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
+import { evaluateArticleQuality } from "@/lib/seo/quality";
 import { formatDateShort } from "@/lib/utils";
 
 type SeoTab =
@@ -263,6 +264,23 @@ export function SeoGrowthSuite({
 
   // Automation settings form
   const [approvalMode, setApprovalMode] = useState("manual_approval");
+  const [kwSearch, setKwSearch] = useState("");
+  const [kwIntentFilter, setKwIntentFilter] = useState("all");
+  const [artFilter, setArtFilter] = useState("all");
+
+  const liveQuality = useMemo(
+    () =>
+      evaluateArticleQuality({
+        title: artTitle || "Untitled",
+        seoTitle: artSeoTitle,
+        metaDescription: artMetaDesc,
+        excerpt: artExcerpt,
+        content: artContent,
+        focusKeyword: artFocusKw,
+        featuredImageAlt: artImageAlt,
+      }),
+    [artTitle, artSeoTitle, artMetaDesc, artExcerpt, artContent, artFocusKw, artImageAlt]
+  );
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [publishTime, setPublishTime] = useState("09:00");
   const [minSeoScore, setMinSeoScore] = useState(75);
@@ -657,6 +675,26 @@ export function SeoGrowthSuite({
             </Button>
           </form>
 
+          <div className="flex flex-wrap gap-2">
+            <Input
+              placeholder="Filter keywords..."
+              value={kwSearch}
+              onChange={(e) => setKwSearch(e.target.value)}
+              className="max-w-xs text-xs"
+            />
+            <Select
+              value={kwIntentFilter}
+              onChange={(e) => setKwIntentFilter(e.target.value)}
+              className="max-w-[160px] text-xs"
+            >
+              <option value="all">All Intents</option>
+              <option value="commercial">Commercial</option>
+              <option value="informational">Informational</option>
+              <option value="transactional">Transactional</option>
+              <option value="comparison">Comparison</option>
+            </Select>
+          </div>
+
           <div className="overflow-x-auto rounded-xl border border-[#E7E0D7] bg-white">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E7E0D7] bg-[#FFFAF1] text-[#6A5864]">
@@ -670,7 +708,16 @@ export function SeoGrowthSuite({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E7E0D7]">
-                {data.keywords.map((k) => (
+                {data.keywords
+                  .filter((k) => {
+                    const matchesIntent =
+                      kwIntentFilter === "all" || k.searchIntent === kwIntentFilter;
+                    const matchesSearch =
+                      !kwSearch.trim() ||
+                      k.primaryKeyword.toLowerCase().includes(kwSearch.toLowerCase());
+                    return matchesIntent && matchesSearch;
+                  })
+                  .map((k) => (
                   <tr key={k.id}>
                     <td className="px-4 py-2.5 font-medium text-[#40243B]">
                       {k.primaryKeyword}
@@ -703,16 +750,30 @@ export function SeoGrowthSuite({
       {tab === "articles" && data && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="space-y-3 lg:col-span-5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-[#40243B]">
                 All Articles ({data.articles.length})
               </h3>
-              <Button size="sm" variant="outline" onClick={resetEditor}>
-                + New Article
-              </Button>
+              <div className="flex items-center gap-2">
+                <Select
+                  value={artFilter}
+                  onChange={(e) => setArtFilter(e.target.value)}
+                  className="h-8 text-xs"
+                >
+                  <option value="all">All</option>
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                  <option value="scheduled">Scheduled</option>
+                </Select>
+                <Button size="sm" variant="outline" onClick={resetEditor}>
+                  + New
+                </Button>
+              </div>
             </div>
             <div className="max-h-[620px] space-y-2 overflow-y-auto pr-1">
-              {data.articles.map((a) => (
+              {data.articles
+                .filter((a) => artFilter === "all" || a.status === artFilter)
+                .map((a) => (
                 <div
                   key={a.id}
                   onClick={() => loadArticleIntoEditor(a)}
@@ -779,6 +840,19 @@ export function SeoGrowthSuite({
               <h3 className="text-sm font-bold text-[#40243B]">
                 {editId ? "Edit Article & SEO Metadata" : "Create New Article"}
               </h3>
+              <div className="rounded-lg border border-[#E7E0D7] bg-[#FFFAF1] p-3 text-xs">
+                <div className="flex flex-wrap items-center gap-3 font-semibold text-[#40243B]">
+                  <span>Live SEO: {liveQuality.seoScore}/100</span>
+                  <span>Readability: {liveQuality.readabilityScore}/100</span>
+                  <span>{liveQuality.wordCount} words ({liveQuality.readingTimeMins}m read)</span>
+                  <span>{liveQuality.h2Count} H2 · {liveQuality.internalLinkCount} links</span>
+                </div>
+                {liveQuality.issues.length > 0 && (
+                  <p className="mt-1 text-[11px] text-[#AE432E]">
+                    Next fix: {liveQuality.issues[0]}
+                  </p>
+                )}
+              </div>
               <Input
                 required
                 placeholder="H1 Article Title"
@@ -1132,9 +1206,24 @@ export function SeoGrowthSuite({
       {tab === "links" && data && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <div className="rounded-xl border border-[#E7E0D7] bg-white p-5 space-y-3">
-            <h3 className="text-sm font-bold text-[#40243B]">
-              Internal Linking Recommendations ({data.internalLinks.length})
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#40243B]">
+                Internal Linking Recommendations ({data.internalLinks.length})
+              </h3>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  postAction(
+                    { action: "scan_internal_links" },
+                    "Scanned guides & localities for new internal link opportunities."
+                  )
+                }
+              >
+                Scan & Recommend Links
+              </Button>
+            </div>
             <div className="divide-y divide-[#E7E0D7] text-xs">
               {data.internalLinks.map((l) => (
                 <div key={l.id} className="flex items-center justify-between gap-2 py-2.5">

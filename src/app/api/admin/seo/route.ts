@@ -7,7 +7,7 @@ import { hasPermission } from "@/lib/rbac";
 import { newId } from "@/lib/crypto";
 import { slugify } from "@/lib/utils";
 import { ensureSeoBootstrap } from "@/lib/seo/bootstrap";
-import { runLiveSeoAudit } from "@/lib/seo/audit-engine";
+import { runLiveSeoAudit, scanAndRecommendInternalLinks } from "@/lib/seo/audit-engine";
 import { discoverKeywordOpportunities } from "@/lib/seo/keyword-engine";
 import { generateDailyContentOpportunity } from "@/lib/seo/content-generator";
 import { evaluateArticleQuality } from "@/lib/seo/quality";
@@ -25,6 +25,7 @@ export async function GET() {
   }
 
   try {
+    const started = Date.now();
     await ensureSeoBootstrap();
     const db = await getDb();
 
@@ -36,7 +37,18 @@ export async function GET() {
       authors,
     ] = await Promise.all([
       db.select().from(schema.articles).orderBy(desc(schema.articles.updatedAt)),
-      db.select().from(schema.articleRevisions).orderBy(desc(schema.articleRevisions.createdAt)).limit(100),
+      db
+        .select({
+          id: schema.articleRevisions.id,
+          articleId: schema.articleRevisions.articleId,
+          versionNumber: schema.articleRevisions.versionNumber,
+          title: schema.articleRevisions.title,
+          changeSummary: schema.articleRevisions.changeSummary,
+          createdAt: schema.articleRevisions.createdAt,
+        })
+        .from(schema.articleRevisions)
+        .orderBy(desc(schema.articleRevisions.createdAt))
+        .limit(100),
       db.select().from(schema.seoKeywords).orderBy(desc(schema.seoKeywords.opportunityScore)).limit(200),
       db.select().from(schema.seoClusters).orderBy(schema.seoClusters.name),
       db.select().from(schema.seoAuthors).orderBy(schema.seoAuthors.name),
@@ -70,29 +82,37 @@ export async function GET() {
       db.select().from(schema.analyticsEvents).orderBy(desc(schema.analyticsEvents.createdAt)).limit(200).catch(() => []),
     ]);
 
-    return NextResponse.json({
-      articles,
-      revisions,
-      keywords,
-      clusters,
-      authors,
-      categories,
-      pages,
-      competitors,
-      internalLinks,
-      audits,
-      searchMetrics,
-      automationSettings: settings[0] || null,
-      jobRuns,
-      redirects,
-      integrations: getIntegrationStatuses(),
-      onSiteAnalytics: {
-        totalEvents: analytics.length,
-        guideViews: analytics.filter((e) => e.path?.startsWith("/guides")).length,
-        searchEvents: analytics.filter((e) => e.eventType === "search").length,
-        inquiryEvents: analytics.filter((e) => e.eventType === "inquiry").length,
+    return NextResponse.json(
+      {
+        articles,
+        revisions,
+        keywords,
+        clusters,
+        authors,
+        categories,
+        pages,
+        competitors,
+        internalLinks,
+        audits,
+        searchMetrics,
+        automationSettings: settings[0] || null,
+        jobRuns,
+        redirects,
+        integrations: getIntegrationStatuses(),
+        onSiteAnalytics: {
+          totalEvents: analytics.length,
+          guideViews: analytics.filter((e) => e.path?.startsWith("/guides")).length,
+          searchEvents: analytics.filter((e) => e.eventType === "search").length,
+          inquiryEvents: analytics.filter((e) => e.eventType === "inquiry").length,
+        },
       },
-    });
+      {
+        headers: {
+          "Cache-Control": "private, no-store",
+          "X-SEO-Engine-Ms": String(Date.now() - started),
+        },
+      }
+    );
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Failed to load SEO workspace";
     return NextResponse.json({ error: msg }, { status: 500 });
@@ -114,6 +134,11 @@ export async function POST(req: NextRequest) {
     if (action === "run_audit") {
       const report = await runLiveSeoAudit(user.id);
       return NextResponse.json({ ok: true, report });
+    }
+
+    if (action === "scan_internal_links") {
+      const result = await scanAndRecommendInternalLinks();
+      return NextResponse.json({ ok: true, result });
     }
 
     if (action === "discover_keywords") {

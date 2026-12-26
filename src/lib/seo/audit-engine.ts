@@ -337,3 +337,81 @@ export async function runLiveSeoAudit(actorId?: string | null): Promise<AuditRep
     createdAt: new Date().toISOString(),
   };
 }
+
+export async function scanAndRecommendInternalLinks(): Promise<{
+  createdCount: number;
+  totalLinks: number;
+}> {
+  await ensureSeoBootstrap();
+  const db = await getDb();
+  const [articles, localities, existingLinks] = await Promise.all([
+    db.select().from(schema.articles),
+    db.select().from(schema.localities),
+    db.select().from(schema.seoInternalLinks),
+  ]);
+
+  const existingPairs = new Set(
+    existingLinks.map((l) => `${l.sourcePath}->${l.targetPath}`)
+  );
+
+  let createdCount = 0;
+  for (const art of articles) {
+    const sourcePath = `/guides/${art.slug}`;
+    const bodyLower = art.content.toLowerCase();
+    const currentLinks = new Set(extractInternalLinksFromMarkdown(art.content));
+
+    // Recommend locality links when locality name is mentioned in guide body
+    for (const loc of localities) {
+      const targetPath = `/ahmedabad/pg/${loc.slug}`;
+      const pairKey = `${sourcePath}->${targetPath}`;
+      if (
+        bodyLower.includes(loc.name.toLowerCase()) &&
+        !currentLinks.has(targetPath) &&
+        !existingPairs.has(pairKey)
+      ) {
+        existingPairs.add(pairKey);
+        await db.insert(schema.seoInternalLinks).values({
+          id: newId("lnk"),
+          sourcePath,
+          targetPath,
+          anchorText: `PGs in ${loc.name}`,
+          contextSnippet: `Article mentions "${loc.name}" without linking to ${targetPath}.`,
+          linkType: "contextual",
+          status: "recommended",
+          priority: loc.isPopular ? 85 : 65,
+        });
+        createdCount++;
+      }
+    }
+
+    // Recommend core tool/safety links when relevant terms appear
+    const utilityRules = [
+      { term: "deposit", target: "/safety", anchor: "PG Security & Deposit Checklist" },
+      { term: "budget", target: "/tools", anchor: "Ahmedabad Cost of Living Calculator" },
+      { term: "roommate", target: "/roommates", anchor: "Find Compatible Roommates in Ahmedabad" },
+    ];
+    for (const rule of utilityRules) {
+      const pairKey = `${sourcePath}->${rule.target}`;
+      if (
+        bodyLower.includes(rule.term) &&
+        !currentLinks.has(rule.target) &&
+        !existingPairs.has(pairKey)
+      ) {
+        existingPairs.add(pairKey);
+        await db.insert(schema.seoInternalLinks).values({
+          id: newId("lnk"),
+          sourcePath,
+          targetPath: rule.target,
+          anchorText: rule.anchor,
+          contextSnippet: `Article discusses "${rule.term}" without linking to ${rule.target}.`,
+          linkType: "contextual",
+          status: "recommended",
+          priority: 75,
+        });
+        createdCount++;
+      }
+    }
+  }
+
+  return { createdCount, totalLinks: existingLinks.length + createdCount };
+}

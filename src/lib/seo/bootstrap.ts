@@ -402,6 +402,18 @@ const SEO_DDL_STATEMENTS = [
 ];
 
 export async function ensureSeoSchema(db: DbInstance): Promise<void> {
+  try {
+    // Fast 1-round-trip probe: if the latest SEO table & column exist, skip 30+ DDL round-trips
+    await db.execute(
+      sql.raw(
+        `SELECT a.status, s.id FROM articles a LEFT JOIN seo_automation_settings s ON s.id = 'default' LIMIT 1`
+      )
+    );
+    await db.execute(sql.raw(`SELECT id FROM seo_redirects LIMIT 1`));
+    return;
+  } catch {
+    // Missing table or column — apply idempotent DDL statements
+  }
   for (const stmt of SEO_DDL_STATEMENTS) {
     await db.execute(sql.raw(stmt));
   }
