@@ -52,6 +52,11 @@ interface GeneratedOutreach {
   generatedAtLabel: string;
 }
 
+function isMobileDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
 export function OwnerOutreachPanel({
   properties,
 }: {
@@ -172,11 +177,13 @@ export function OwnerOutreachPanel({
         setError(data.error || "Failed to generate WhatsApp link");
         return;
       }
-      if (autoOpenWhatsApp && waWin && !waWin.closed && data.whatsappWebUrl) {
-        waWin.location.href = data.whatsappWebUrl;
+      const mobile = isMobileDevice();
+      const targetUrl = mobile ? data.whatsappUrl : data.whatsappWebUrl;
+      if (autoOpenWhatsApp && waWin && !waWin.closed && targetUrl) {
+        waWin.location.href = targetUrl;
         waWin.focus();
       } else if (!autoOpenWhatsApp && data.message) {
-        // When auto-open is off, copy message automatically for instant paste into existing WhatsApp Web
+        // When auto-open is off, copy message automatically for instant paste into existing WhatsApp
         copyText(data.message, "message");
       }
       setGenerated({
@@ -239,14 +246,14 @@ export function OwnerOutreachPanel({
           </Button>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[220px] flex-1">
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative w-full sm:min-w-[220px] sm:flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6A5864]" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by PG name, locality, or phone..."
-              className="bg-white pl-9"
+              className="w-full bg-white pl-9"
             />
           </div>
           <Select
@@ -261,7 +268,7 @@ export function OwnerOutreachPanel({
                   | "claimed"
               )
             }
-            className="w-56 bg-white"
+            className="w-full bg-white sm:w-56"
           >
             <option value="missing_photos">Missing Photos (With Phone)</option>
             <option value="all_with_phone">All PGs With Phone</option>
@@ -269,14 +276,14 @@ export function OwnerOutreachPanel({
             <option value="sent">Invite Sent</option>
             <option value="claimed">Claimed by Owner</option>
           </Select>
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#E7E0D7] bg-white px-3 py-2 text-xs font-medium text-[#40243B]">
+          <label className="inline-flex w-full cursor-pointer items-center gap-2 rounded-lg border border-[#E7E0D7] bg-white px-3 py-2 text-xs font-medium text-[#40243B] sm:w-auto">
             <input
               type="checkbox"
               checked={autoOpenWhatsApp}
               onChange={(e) => setAutoOpenWhatsApp(e.target.checked)}
               className="h-3.5 w-3.5 accent-[#40243B]"
             />
-            <span>Auto-open WhatsApp Web tab</span>
+            <span>Auto-open WhatsApp</span>
           </label>
         </div>
       </div>
@@ -296,7 +303,7 @@ export function OwnerOutreachPanel({
             role="dialog"
             aria-modal="true"
             aria-labelledby="outreach-modal-title"
-            className="w-full max-w-xl rounded-2xl border border-[#E7E0D7] bg-[#FFFAF1] p-5 shadow-2xl sm:p-6"
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#E7E0D7] bg-[#FFFAF1] p-4 shadow-2xl sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -357,13 +364,25 @@ export function OwnerOutreachPanel({
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-2">
+              <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                {generated.whatsappUrl && (
+                  <a
+                    href={generated.whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#25D366] px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-[#22bf5b] md:hidden"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    <span>Open WhatsApp App</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
                 {generated.whatsappWebUrl && (
                   <a
                     href={generated.whatsappWebUrl}
                     target="staysetu_whatsapp_web"
                     rel="noopener noreferrer"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#25D366] px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-[#22bf5b]"
+                    className="hidden h-9 items-center gap-1.5 rounded-lg bg-[#25D366] px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-[#22bf5b] md:inline-flex"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                     <span>Open WhatsApp Web</span>
@@ -373,6 +392,7 @@ export function OwnerOutreachPanel({
                 <Button
                   size="sm"
                   variant="outline"
+                  className="h-10 sm:h-9"
                   onClick={() => copyText(generated.message, "message")}
                 >
                   {copiedType === "message" ? (
@@ -385,6 +405,7 @@ export function OwnerOutreachPanel({
                 <Button
                   size="sm"
                   variant="outline"
+                  className="h-10 sm:h-9"
                   onClick={() => copyText(generated.claimUrl, "link")}
                 >
                   {copiedType === "link" ? (
@@ -399,7 +420,7 @@ export function OwnerOutreachPanel({
                     href={generated.whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#E7E0D7] bg-white px-2.5 text-xs font-medium text-[#6A5864] hover:bg-[#FAF4E8] hover:text-[#40243B]"
+                    className="hidden h-9 items-center gap-1 rounded-lg border border-[#E7E0D7] bg-white px-2.5 text-xs font-medium text-[#6A5864] hover:bg-[#FAF4E8] hover:text-[#40243B] md:inline-flex"
                   >
                     <span>App</span>
                     <ExternalLink className="h-3 w-3" />
@@ -410,6 +431,7 @@ export function OwnerOutreachPanel({
               <Button
                 size="sm"
                 variant="ghost"
+                className="w-full sm:w-auto"
                 onClick={() => setGenerated(null)}
               >
                 Done
@@ -419,7 +441,81 @@ export function OwnerOutreachPanel({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-[#E7E0D7] bg-white">
+      {/* Mobile Card View */}
+      <div className="space-y-3 md:hidden">
+        {rows.length === 0 ? (
+          <div className="rounded-xl border border-[#E7E0D7] bg-white px-4 py-8 text-center text-xs text-[#6A5864]">
+            No PGs match this filter.
+          </div>
+        ) : (
+          rows.slice(0, 100).map((p) => {
+            const tok = latestTokenByProp.get(p.id);
+            const tokStatus = tok?.status || "not_sent";
+            const isLastSent = lastSentPropertyId === p.id;
+            return (
+              <div
+                key={p.id}
+                className={`rounded-xl border p-4 ${
+                  isLastSent
+                    ? "border-[#40243B]/40 bg-[#FAF4E8]"
+                    : "border-[#E7E0D7] bg-white"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[#40243B]">
+                      <span>{p.title}</span>
+                      {isLastSent && (
+                        <span className="rounded bg-[#40243B] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                          Just Sent
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#6A5864]">{p.localityName}</p>
+                  </div>
+                  {tokStatus === "claimed" ? (
+                    <Badge className="bg-emerald-100 text-emerald-800">
+                      <CheckCircle2 className="mr-1 h-3 w-3" />
+                      Claimed
+                    </Badge>
+                  ) : tokStatus === "sent" || tokStatus === "pending" ? (
+                    <Badge className="bg-amber-100 text-amber-800">Sent</Badge>
+                  ) : (
+                    <Badge variant="outline">Not Sent</Badge>
+                  )}
+                </div>
+
+                <div className="mt-2.5 flex items-center justify-between text-xs text-[#6A5864]">
+                  <span className="inline-flex items-center gap-1 font-mono text-[#40243B]">
+                    <Phone className="h-3 w-3 text-[#6A5864]" />
+                    {p.contactPhone}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <ImageIcon className="h-3.5 w-3.5" />
+                    {p.images.length} photos
+                  </span>
+                </div>
+
+                <Button
+                  disabled={generatingId === p.id}
+                  onClick={() => handleGenerate(p)}
+                  className="mt-3 h-10 w-full bg-[#40243B] text-xs font-semibold text-white hover:bg-[#40243B]/90"
+                >
+                  <MessageCircle className="mr-1.5 h-4 w-4" />
+                  {generatingId === p.id
+                    ? "Generating..."
+                    : tokStatus === "sent"
+                    ? "Resend via WhatsApp"
+                    : "Send via WhatsApp"}
+                </Button>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Table View */}
+      <div className="hidden overflow-hidden rounded-xl border border-[#E7E0D7] bg-white md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-[#E7E0D7] bg-[#FFFAF1] text-[11px] font-semibold uppercase tracking-wider text-[#6A5864]">
