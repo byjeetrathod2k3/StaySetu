@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { ensureOwnerClaimTokensTable } from "@/lib/owner-claim-db";
 import { hashToken } from "@/lib/crypto";
 import { maskPhone } from "@/lib/phone";
 import { ClaimPropertyClient } from "@/components/auth/ClaimPropertyClient";
@@ -45,6 +46,7 @@ export default async function ClaimPage({
   }
 
   const db = await getDb();
+  await ensureOwnerClaimTokensTable(db);
   const tokenHash = hashToken(token);
   const rows = await db
     .select()

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
+import { ensureOwnerClaimTokensTable } from "@/lib/owner-claim-db";
 import { getCurrentUser } from "@/lib/auth";
 import { isAdminRole } from "@/lib/rbac";
 import { generateToken, hashToken, newId } from "@/lib/crypto";
@@ -37,6 +38,7 @@ export async function GET() {
   }
 
   const db = await getDb();
+  await ensureOwnerClaimTokensTable(db);
   const tokens = await db
     .select({
       id: schema.ownerClaimTokens.id,
@@ -71,6 +73,7 @@ export async function POST(req: NextRequest) {
     }
 
     const db = await getDb();
+    await ensureOwnerClaimTokensTable(db);
     const propRows = await db
       .select({
         id: schema.properties.id,
@@ -169,8 +172,9 @@ export async function POST(req: NextRequest) {
     );
   } catch (err) {
     console.error("Admin outreach error:", err);
+    const detail = err instanceof Error ? err.message : "Unknown error";
     return NextResponse.json(
-      { error: "Failed to generate outreach link" },
+      { error: `Failed to generate outreach link: ${detail}` },
       { status: 500 }
     );
   }
@@ -189,6 +193,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const db = await getDb();
+    await ensureOwnerClaimTokensTable(db);
     if (parsed.data.action === "mark_sent") {
       await db
         .update(schema.ownerClaimTokens)

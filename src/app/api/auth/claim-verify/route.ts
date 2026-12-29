@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
+import { ensureOwnerClaimTokensTable } from "@/lib/owner-claim-db";
 import {
   checkRateLimit,
   createSession,
@@ -43,6 +44,7 @@ export async function GET(req: NextRequest) {
   }
 
   const db = await getDb();
+  await ensureOwnerClaimTokensTable(db);
   const tokenHash = hashToken(token);
   const rows = await db
     .select()
@@ -148,6 +150,7 @@ export async function POST(req: NextRequest) {
     }
 
     const db = await getDb();
+    await ensureOwnerClaimTokensTable(db);
     const tokenHash = hashToken(parsed.data.token);
     const rows = await db
       .select()
