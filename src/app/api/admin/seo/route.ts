@@ -16,7 +16,11 @@ import {
   runLivePageSpeedCheck,
   syncSearchConsoleMetrics,
 } from "@/lib/seo/integrations";
-import { executeSeoJob, type SeoJobType } from "@/lib/seo/scheduler";
+import {
+  executeSeoJob,
+  scheduleTenDaySeoSprint,
+  type SeoJobType,
+} from "@/lib/seo/scheduler";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -166,6 +170,11 @@ export async function POST(req: NextRequest) {
         triggerSource: "manual",
         actorId: user.id,
       });
+      return NextResponse.json({ ok: true, result });
+    }
+
+    if (action === "schedule_10_day_sprint") {
+      const result = await scheduleTenDaySeoSprint(user.id);
       return NextResponse.json({ ok: true, result });
     }
 

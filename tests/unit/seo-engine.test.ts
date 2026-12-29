@@ -12,7 +12,7 @@ import {
 import { discoverKeywordOpportunities } from "@/lib/seo/keyword-engine";
 import { generateDailyContentOpportunity } from "@/lib/seo/content-generator";
 import { runLiveSeoAudit } from "@/lib/seo/audit-engine";
-import { executeSeoJob } from "@/lib/seo/scheduler";
+import { executeSeoJob, scheduleTenDaySeoSprint } from "@/lib/seo/scheduler";
 import { getIntegrationStatuses } from "@/lib/seo/integrations";
 
 describe("Dynamic SEO Growth Engine & Daily Content System", () => {
@@ -126,5 +126,13 @@ Walkability to Gujarat University and BRTS corridors makes Navrangpura ideal for
     const statuses = getIntegrationStatuses();
     expect(statuses.length).toBe(4);
     expect(statuses.map((s) => s.key)).toEqual(["gsc", "ga4", "pagespeed", "bing"]);
+  });
+
+  it("schedules 10 days of SEO guides across consecutive days", async () => {
+    const sprint = await scheduleTenDaySeoSprint();
+    expect(sprint.scheduledCount).toBe(10);
+    expect(sprint.articles.length).toBe(10);
+    const uniqueDates = new Set(sprint.articles.map((a) => a.scheduledFor.slice(0, 10)));
+    expect(uniqueDates.size).toBe(10);
   });
 });

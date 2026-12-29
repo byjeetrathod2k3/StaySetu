@@ -45,6 +45,8 @@ function toTitleCase(text: string): string {
 export async function generateDailyContentOpportunity(options?: {
   keywordId?: string;
   actorId?: string | null;
+  overrideStatus?: "draft" | "scheduled";
+  overrideScheduledAt?: Date;
 }): Promise<GeneratedArticleResult> {
   await ensureSeoBootstrap();
   const db = await getDb();
@@ -215,26 +217,35 @@ Skip middlemen and compare verified photos, exact bed availability, and house ru
     existingContents: existingArticles.map((a) => a.content),
   });
 
-  // Determine status strictly according to approval policy
+  // Determine status strictly according to approval policy or explicit sprint override
   let status: "draft" | "scheduled" | "published" = "draft";
   let isPublished = false;
   let scheduledAt: Date | null = null;
 
-  const mode = settings?.approvalMode || "manual_approval";
-  if (mode === "controlled_automation") {
-    const passesThresholds =
-      quality.seoScore >= (settings?.minSeoScore ?? 75) &&
-      quality.readabilityScore >= (settings?.minReadabilityScore ?? 60) &&
-      quality.originalityScore >= (settings?.minOriginalityScore ?? 80);
-
-    if (passesThresholds) {
-      status = "published";
-      isPublished = true;
-    }
-  } else if (mode === "scheduled_publishing") {
+  if (options?.overrideStatus === "scheduled" && options.overrideScheduledAt) {
     status = "scheduled";
     isPublished = false;
-    scheduledAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    scheduledAt = options.overrideScheduledAt;
+  } else if (options?.overrideStatus === "draft") {
+    status = "draft";
+    isPublished = false;
+  } else {
+    const mode = settings?.approvalMode || "manual_approval";
+    if (mode === "controlled_automation") {
+      const passesThresholds =
+        quality.seoScore >= (settings?.minSeoScore ?? 75) &&
+        quality.readabilityScore >= (settings?.minReadabilityScore ?? 60) &&
+        quality.originalityScore >= (settings?.minOriginalityScore ?? 80);
+
+      if (passesThresholds) {
+        status = "published";
+        isPublished = true;
+      }
+    } else if (mode === "scheduled_publishing") {
+      status = "scheduled";
+      isPublished = false;
+      scheduledAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    }
   }
 
   const articleId = newId("art");
@@ -297,7 +308,7 @@ Skip middlemen and compare verified photos, exact bed availability, and house ru
   await db
     .update(schema.seoKeywords)
     .set({
-      status: isPublished ? "published" : "drafted",
+      status: isPublished ? "published" : status === "scheduled" ? "scheduled" : "drafted",
       targetUrl: `/guides/${baseSlug}`,
       updatedAt: now,
     })

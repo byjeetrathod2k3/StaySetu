@@ -544,6 +544,20 @@ export function SeoGrowthSuite({
                 <Play className="mr-1.5 h-3.5 w-3.5" />
                 Run Daily Pipeline
               </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  postAction(
+                    { action: "schedule_10_day_sprint" },
+                    "Scheduled 10 days of SEO guides in Content Calendar."
+                  )
+                }
+              >
+                <Calendar className="mr-1.5 h-3.5 w-3.5" />
+                Schedule 10-Day Sprint
+              </Button>
             </div>
           </div>
 
@@ -986,7 +1000,22 @@ export function SeoGrowthSuite({
       {/* 5. CONTENT CALENDAR */}
       {tab === "calendar" && data && (
         <div className="rounded-xl border border-[#E7E0D7] bg-white p-5 space-y-3">
-          <h3 className="text-sm font-bold text-[#40243B]">Editorial & Publishing Calendar</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-[#40243B]">Editorial & Publishing Calendar</h3>
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                postAction(
+                  { action: "schedule_10_day_sprint" },
+                  "Scheduled 10 days of SEO guides in Content Calendar."
+                )
+              }
+            >
+              <Calendar className="mr-1.5 h-3.5 w-3.5" />
+              Schedule 10-Day Sprint
+            </Button>
+          </div>
           <div className="divide-y divide-[#E7E0D7] text-xs">
             {data.articles.map((a) => (
               <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">

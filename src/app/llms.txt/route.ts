@@ -1,15 +1,24 @@
 import { NextResponse } from "next/server";
 import { BRAND_CONFIG } from "@/config/brand";
+import { getDb, schema } from "@/db";
 import { getAllLandmarks, getAllLocalities, getPublishedArticles } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const base = BRAND_CONFIG.siteUrl;
-  const [localities, landmarks, articles] = await Promise.all([
+  const [localities, landmarks, articles, clusters] = await Promise.all([
     getAllLocalities(),
     getAllLandmarks(),
     getPublishedArticles(),
+    (async () => {
+      try {
+        const db = await getDb();
+        return await db.select().from(schema.seoClusters);
+      } catch {
+        return [];
+      }
+    })(),
   ]);
 
   const popularLocalities = localities.filter((l) => l.isPopular).slice(0, 12);
@@ -45,6 +54,15 @@ export async function GET() {
     ...articles.map(
       (a) => `- [${a.title}](${base}/guides/${a.slug}): ${a.excerpt}`
     ),
+    ...(clusters.length > 0
+      ? [
+          "",
+          "## Topical Authority Pillars",
+          ...clusters.map(
+            (c) => `- [${c.pillarTitle}](${base}${c.pillarUrl}): ${c.description}`
+          ),
+        ]
+      : []),
     "",
     "## Trust & Policies",
     `- [About ${BRAND_CONFIG.name}](${base}/about): Mission, zero-brokerage model, and Ahmedabad focus.`,

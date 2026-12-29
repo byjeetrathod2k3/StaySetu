@@ -5,7 +5,7 @@ import { newId } from "@/lib/crypto";
 import { ensureSeoBootstrap } from "./bootstrap";
 import { discoverKeywordOpportunities } from "./keyword-engine";
 import { generateDailyContentOpportunity } from "./content-generator";
-import { runLiveSeoAudit } from "./audit-engine";
+import { runLiveSeoAudit, scanAndRecommendInternalLinks } from "./audit-engine";
 
 export type SeoJobType =
   | "daily_pipeline"
@@ -127,11 +127,36 @@ export async function executeSeoJob(
       const kw = await discoverKeywordOpportunities({ limit: 8 });
       const publishedScheduled = await publishDueScheduledArticles();
       const gen = await generateDailyContentOpportunity({ actorId: options?.actorId });
-      itemsProcessed = kw.discoveredCount + publishedScheduled + 1;
-      summary = `Daily pipeline: +${kw.discoveredCount} keywords, ${publishedScheduled} scheduled published, generated "${gen.title}" (${gen.status}).`;
+      const linkScan = await scanAndRecommendInternalLinks();
+
+      // Run weekly technical audit if no snapshot exists in the last 7 days
+      const latestAudit = await db
+        .select({ createdAt: schema.seoAuditSnapshots.createdAt })
+        .from(schema.seoAuditSnapshots)
+        .orderBy(desc(schema.seoAuditSnapshots.createdAt))
+        .limit(1);
+      const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const auditNeeded =
+        latestAudit.length === 0 || latestAudit[0].createdAt.getTime() < sevenDaysAgo;
+      const weeklyAudit = auditNeeded ? await runLiveSeoAudit(options?.actorId) : null;
+
+      if (gen.isPublished) {
+        try {
+          revalidatePath("/guides");
+          revalidatePath("/sitemap.xml");
+          revalidatePath("/llms.txt");
+        } catch {
+          // Ignore outside Next.js request context
+        }
+      }
+
+      itemsProcessed = kw.discoveredCount + publishedScheduled + 1 + linkScan.createdCount;
+      summary = `Daily pipeline: +${kw.discoveredCount} keywords, ${publishedScheduled} scheduled published, generated "${gen.title}" (${gen.status}), +${linkScan.createdCount} internal links${weeklyAudit ? `, audit ${weeklyAudit.overallScore}/100` : ""}.`;
       details = {
         discoveredKeywords: kw.discoveredCount,
         publishedScheduled,
+        newInternalLinks: linkScan.createdCount,
+        weeklyAuditScore: weeklyAudit?.overallScore ?? null,
         generatedArticle: {
           id: gen.articleId,
           slug: gen.slug,
@@ -176,4 +201,94 @@ export async function executeSeoJob(
       details: { error: message },
     };
   }
+}
+
+export async function scheduleTenDaySeoSprint(actorId?: string | null): Promise<{
+  scheduledCount: number;
+  discoveredKeywords: number;
+  internalLinksAdded: number;
+  articles: Array<{
+    articleId: string;
+    slug: string;
+    title: string;
+    scheduledFor: string;
+    seoScore: number;
+  }>;
+}> {
+  await ensureSeoBootstrap();
+  const db = await getDb();
+
+  // Discover fresh high-intent keywords so we have at least 10 uncovered topics
+  const kwRes = await discoverKeywordOpportunities({ limit: 15 });
+  const discovered = await db
+    .select()
+    .from(schema.seoKeywords)
+    .where(eq(schema.seoKeywords.status, "discovered"))
+    .orderBy(desc(schema.seoKeywords.opportunityScore))
+    .limit(10);
+
+  const settings = await db
+    .select()
+    .from(schema.seoAutomationSettings)
+    .where(eq(schema.seoAutomationSettings.id, "default"))
+    .limit(1);
+  const prefTime = settings[0]?.preferredPublishTime || "09:00";
+  const [hourStr, minStr] = prefTime.split(":");
+  const hour = Number.isFinite(Number(hourStr)) ? Number(hourStr) : 9;
+  const minute = Number.isFinite(Number(minStr)) ? Number(minStr) : 0;
+
+  const scheduledArticles: Array<{
+    articleId: string;
+    slug: string;
+    title: string;
+    scheduledFor: string;
+    seoScore: number;
+  }> = [];
+
+  for (let i = 0; i < Math.min(10, discovered.length); i++) {
+    const kw = discovered[i];
+    const targetDate = new Date();
+    targetDate.setDate(targetDate.getDate() + (i + 1));
+    targetDate.setHours(hour, minute, 0, 0);
+
+    const gen = await generateDailyContentOpportunity({
+      keywordId: kw.id,
+      actorId,
+      overrideStatus: "scheduled",
+      overrideScheduledAt: targetDate,
+    });
+
+    scheduledArticles.push({
+      articleId: gen.articleId,
+      slug: gen.slug,
+      title: gen.title,
+      scheduledFor: targetDate.toISOString(),
+      seoScore: gen.seoScore,
+    });
+  }
+
+  const linkScan = await scanAndRecommendInternalLinks();
+
+  await db.insert(schema.seoJobRuns).values({
+    id: newId("job"),
+    jobType: "ten_day_sprint",
+    status: "completed",
+    triggerSource: "manual",
+    summary: `Scheduled ${scheduledArticles.length} SEO guides across the next 10 days (+${kwRes.discoveredCount} keywords, +${linkScan.createdCount} internal links).`,
+    detailsJson: JSON.stringify({
+      scheduledCount: scheduledArticles.length,
+      discoveredKeywords: kwRes.discoveredCount,
+      internalLinksAdded: linkScan.createdCount,
+    }),
+    itemsProcessed: scheduledArticles.length,
+    startedAt: new Date(),
+    completedAt: new Date(),
+  });
+
+  return {
+    scheduledCount: scheduledArticles.length,
+    discoveredKeywords: kwRes.discoveredCount,
+    internalLinksAdded: linkScan.createdCount,
+    articles: scheduledArticles,
+  };
 }
