@@ -8,6 +8,7 @@ import { isAdminRole } from "@/lib/rbac";
 import { generateToken, hashToken, newId } from "@/lib/crypto";
 import {
   buildOwnerOutreachMessage,
+  buildWhatsAppAppUrl,
   buildWhatsAppUrl,
   buildWhatsAppWebUrl,
   maskPhone,
@@ -151,6 +152,10 @@ export async function POST(req: NextRequest) {
       phone: phoneNormalized,
       message,
     });
+    const whatsappAppUrl = buildWhatsAppAppUrl({
+      phone: phoneNormalized,
+      message,
+    });
 
     await db.insert(schema.auditLogs).values({
       id: newId("aud"),
@@ -170,6 +175,7 @@ export async function POST(req: NextRequest) {
         claimUrl,
         whatsappUrl,
         whatsappWebUrl,
+        whatsappAppUrl,
         message,
         maskedPhone: maskPhone(phoneNormalized),
         expiresAt: expiresAt.toISOString(),

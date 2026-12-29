@@ -46,6 +46,7 @@ interface GeneratedOutreach {
   claimUrl: string;
   whatsappUrl: string | null;
   whatsappWebUrl: string | null;
+  whatsappAppUrl: string | null;
   message: string;
   maskedPhone: string;
   expiresAt: string;
@@ -151,10 +152,11 @@ export function OwnerOutreachPanel({
     setError(null);
     setGeneratingId(prop.id);
 
-    // Reuse existing StaySetu WhatsApp tab if still accessible; otherwise open synchronously before await
+    const mobile = isMobileDevice();
+    // On desktop, pre-open synchronously before await; on mobile we trigger whatsapp:// directly without leaving an empty tab
     let waWin: Window | null = null;
     let openedFresh = false;
-    if (autoOpenWhatsApp) {
+    if (autoOpenWhatsApp && !mobile) {
       if (waTabRef.current && !waTabRef.current.closed) {
         waWin = waTabRef.current;
       } else {
@@ -177,12 +179,14 @@ export function OwnerOutreachPanel({
         setError(data.error || "Failed to generate WhatsApp link");
         return;
       }
-      const mobile = isMobileDevice();
-      const targetUrl = mobile ? data.whatsappUrl : data.whatsappWebUrl;
-      if (autoOpenWhatsApp && waWin && !waWin.closed && targetUrl) {
-        waWin.location.href = targetUrl;
-        waWin.focus();
-      } else if (!autoOpenWhatsApp && data.message) {
+      if (autoOpenWhatsApp) {
+        if (mobile && (data.whatsappAppUrl || data.whatsappUrl)) {
+          window.location.assign(data.whatsappAppUrl || data.whatsappUrl);
+        } else if (waWin && !waWin.closed && data.whatsappWebUrl) {
+          waWin.location.href = data.whatsappWebUrl;
+          waWin.focus();
+        }
+      } else if (data.message) {
         // When auto-open is off, copy message automatically for instant paste into existing WhatsApp
         copyText(data.message, "message");
       }
@@ -194,6 +198,7 @@ export function OwnerOutreachPanel({
         claimUrl: data.claimUrl,
         whatsappUrl: data.whatsappUrl,
         whatsappWebUrl: data.whatsappWebUrl ?? null,
+        whatsappAppUrl: data.whatsappAppUrl ?? null,
         message: data.message,
         maskedPhone: data.maskedPhone,
         expiresAt: data.expiresAt,
@@ -365,11 +370,9 @@ export function OwnerOutreachPanel({
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-                {generated.whatsappUrl && (
+                {(generated.whatsappAppUrl || generated.whatsappUrl) && (
                   <a
-                    href={generated.whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href={generated.whatsappAppUrl || generated.whatsappUrl || "#"}
                     className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#25D366] px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-[#22bf5b] md:hidden"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
