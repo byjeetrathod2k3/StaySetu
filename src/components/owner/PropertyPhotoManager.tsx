@@ -130,6 +130,21 @@ export function PropertyPhotoManager({
         </label>
       </div>
 
+      <div className="rounded-lg border border-[#E7E0D7] bg-white px-3 py-2.5 text-[11px] text-[#40243B]">
+        <p className="font-semibold">
+          Photo Checklist for Better Inquiries (aim for 4+ clear photos):
+        </p>
+        <ul className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[#6A5864]">
+          <li>• Building Exterior / Gate</li>
+          <li>• Bedroom / Sharing Beds</li>
+          <li>• Attached / Common Bathroom</li>
+          <li>• Dining / Common Area</li>
+        </ul>
+        <p className="mt-1 text-[10px] text-[#6A5864]">
+          Tip: Shoot in bright daylight, hold phone horizontally (landscape), and avoid screenshots or watermarks.
+        </p>
+      </div>
+
       {/* Optional Authorized HTTPS URL input */}
       <div className="flex gap-2">
         <Input

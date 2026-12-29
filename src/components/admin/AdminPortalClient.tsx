@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LogOut,
   Megaphone,
+  MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -27,6 +28,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { AdminGovernancePanel } from "@/components/admin/AdminGovernancePanel";
 import { ExcelImportDashboard } from "@/components/admin/ExcelImportDashboard";
+import { OwnerOutreachPanel } from "@/components/admin/OwnerOutreachPanel";
 import { SeoGrowthSuite } from "@/components/admin/seo/SeoGrowthSuite";
 import { PropertyPhotoManager } from "@/components/owner/PropertyPhotoManager";
 import { Button } from "@/components/ui/button";
@@ -106,6 +108,7 @@ interface RedirectItem {
 type AdminSection =
   | "overview"
   | "properties"
+  | "outreach"
   | "users"
   | "reports"
   | "imports"
@@ -476,6 +479,7 @@ export function AdminPortalClient({
   const navItems: { id: AdminSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "properties", label: "Properties & Moderation", icon: Building2 },
+    { id: "outreach", label: "Owner Outreach (WhatsApp)", icon: MessageCircle },
     { id: "users", label: "Users & Roles", icon: Users },
     { id: "reports", label: "Reports & Complaints", icon: Flag },
     { id: "imports", label: "Data Imports", icon: Upload },
@@ -1043,6 +1047,11 @@ export function AdminPortalClient({
 
           {/* Data Imports */}
           {section === "imports" && <ExcelImportDashboard />}
+
+          {/* Owner Outreach (WhatsApp) */}
+          {section === "outreach" && (
+            <OwnerOutreachPanel properties={properties} />
+          )}
 
           {/* Content & SEO */}
           {section === "seo" && (

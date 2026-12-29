@@ -15,7 +15,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function OwnerPortalPage() {
+export default async function OwnerPortalPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ claimed?: string; tab?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) {
     redirect("/login?next=/owner");
@@ -23,6 +27,9 @@ export default async function OwnerPortalPage() {
   if (!isOwnerRole(user.roles)) {
     redirect("/dashboard");
   }
+
+  const sp = searchParams ? await searchParams : {};
+  const initialClaimedPropertyId = sp.claimed || null;
 
   const db = await getDb();
   const [myProps, myInquiries, localities, amenities] = await Promise.all([
@@ -43,6 +50,7 @@ export default async function OwnerPortalPage() {
   return (
     <OwnerPortalClient
       userName={user.name}
+      initialClaimedPropertyId={initialClaimedPropertyId}
       initialProperties={myProps.map((p) => ({
         id: p.id,
         slug: p.slug,

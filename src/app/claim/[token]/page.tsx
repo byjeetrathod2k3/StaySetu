@@ -1,0 +1,131 @@
+import React from "react";
+import type { Metadata } from "next";
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { hashToken } from "@/lib/crypto";
+import { maskPhone } from "@/lib/phone";
+import { ClaimPropertyClient } from "@/components/auth/ClaimPropertyClient";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Claim Your PG Listing",
+  robots: { index: false, follow: false },
+};
+
+function parseImageCount(raw: string | null | undefined): number {
+  if (!raw) return 0;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function isTokenExpired(expiresAt: Date | string): boolean {
+  return new Date(expiresAt).getTime() < Date.now();
+}
+
+export default async function ClaimPage({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
+  const { token } = await params;
+
+  if (!token || token.length < 16 || token.length > 128) {
+    return (
+      <ClaimPropertyClient
+        token={token || ""}
+        valid={false}
+        reason="This invite link is invalid or incomplete."
+      />
+    );
+  }
+
+  const db = await getDb();
+  const tokenHash = hashToken(token);
+  const rows = await db
+    .select()
+    .from(schema.ownerClaimTokens)
+    .where(eq(schema.ownerClaimTokens.tokenHash, tokenHash))
+    .limit(1);
+
+  if (rows.length === 0) {
+    return (
+      <ClaimPropertyClient
+        token={token}
+        valid={false}
+        reason="This invite link was not found. Please request a fresh link from StaySetu."
+      />
+    );
+  }
+
+  const tok = rows[0];
+  if (tok.status === "claimed") {
+    return (
+      <ClaimPropertyClient
+        token={token}
+        valid={false}
+        reason="This PG has already been claimed. Please log in to your Owner Portal."
+      />
+    );
+  }
+  if (tok.status === "revoked" || tok.attempts >= 5) {
+    return (
+      <ClaimPropertyClient
+        token={token}
+        valid={false}
+        reason="This invite link is no longer active. Please request a new link from StaySetu."
+      />
+    );
+  }
+  if (isTokenExpired(tok.expiresAt)) {
+    return (
+      <ClaimPropertyClient
+        token={token}
+        valid={false}
+        reason="This invite link has expired. Please request a fresh link from StaySetu."
+      />
+    );
+  }
+
+  const propRows = await db
+    .select({
+      id: schema.properties.id,
+      title: schema.properties.title,
+      slug: schema.properties.slug,
+      addressLine: schema.properties.addressLine,
+      images: schema.properties.images,
+    })
+    .from(schema.properties)
+    .where(eq(schema.properties.id, tok.propertyId))
+    .limit(1);
+
+  if (propRows.length === 0) {
+    return (
+      <ClaimPropertyClient
+        token={token}
+        valid={false}
+        reason="The PG listing for this link could not be found."
+      />
+    );
+  }
+
+  const prop = propRows[0];
+  return (
+    <ClaimPropertyClient
+      token={token}
+      valid={true}
+      maskedPhone={maskPhone(tok.phoneNormalized)}
+      property={{
+        id: prop.id,
+        title: prop.title,
+        slug: prop.slug,
+        addressLine: prop.addressLine,
+        imagesCount: parseImageCount(prop.images),
+      }}
+    />
+  );
+}

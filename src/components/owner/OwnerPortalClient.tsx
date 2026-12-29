@@ -37,12 +37,14 @@ interface OwnerInquiry {
 
 export function OwnerPortalClient({
   userName,
+  initialClaimedPropertyId = null,
   initialProperties,
   initialInquiries,
   localities,
   amenities,
 }: {
   userName: string;
+  initialClaimedPropertyId?: string | null;
   initialProperties: OwnerProperty[];
   initialInquiries: OwnerInquiry[];
   localities: { id: string; name: string }[];
@@ -55,7 +57,11 @@ export function OwnerPortalClient({
     initialProperties.length === 0 ? "create" : "properties"
   );
   const [step, setStep] = useState(1);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(
+    initialClaimedPropertyId
+      ? "Mobile number verified! Your PG is now linked to your account — upload clear photos below."
+      : null
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [inqFilter, setInqFilter] = useState("all");
 
@@ -79,7 +85,16 @@ export function OwnerPortalClient({
     id: string;
     title: string;
     images: string[];
-  } | null>(null);
+  } | null>(() => {
+    if (!initialClaimedPropertyId) return null;
+    const match = initialProperties.find((p) => p.id === initialClaimedPropertyId);
+    if (!match) return null;
+    return {
+      id: match.id,
+      title: match.title,
+      images: match.images || [],
+    };
+  });
   const [savingPhotos, setSavingPhotos] = useState(false);
   const [contactConsent, setContactConsent] = useState(false);
   const [contactPhone, setContactPhone] = useState("");
