@@ -42,6 +42,7 @@ interface GeneratedOutreach {
   tokenId: string;
   claimUrl: string;
   whatsappUrl: string | null;
+  whatsappWebUrl: string | null;
   message: string;
   maskedPhone: string;
   expiresAt: string;
@@ -132,9 +133,13 @@ export function OwnerOutreachPanel({
       });
   }, [properties, latestTokenByProp, filterMode, search]);
 
-  async function handleGenerate(prop: OutreachProperty) {
+  async function handleGenerate(prop: OutreachProperty, autoOpenWeb = true) {
     setError(null);
     setGeneratingId(prop.id);
+    // Open synchronously before await so browsers don't block the WhatsApp Web tab
+    const waWin = autoOpenWeb
+      ? window.open("about:blank", "staysetu_whatsapp_web")
+      : null;
     try {
       const res = await fetch("/api/admin/outreach", {
         method: "POST",
@@ -143,8 +148,12 @@ export function OwnerOutreachPanel({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (waWin && !waWin.closed) waWin.close();
         setError(data.error || "Failed to generate WhatsApp link");
         return;
+      }
+      if (waWin && !waWin.closed && data.whatsappWebUrl) {
+        waWin.location.href = data.whatsappWebUrl;
       }
       setGenerated({
         propertyId: prop.id,
@@ -152,12 +161,14 @@ export function OwnerOutreachPanel({
         tokenId: data.tokenId,
         claimUrl: data.claimUrl,
         whatsappUrl: data.whatsappUrl,
+        whatsappWebUrl: data.whatsappWebUrl ?? null,
         message: data.message,
         maskedPhone: data.maskedPhone,
         expiresAt: data.expiresAt,
       });
       await loadTokens();
     } catch {
+      if (waWin && !waWin.closed) waWin.close();
       setError("Network error while generating outreach link.");
     } finally {
       setGeneratingId(null);
@@ -250,15 +261,26 @@ export function OwnerOutreachPanel({
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {generated.whatsappWebUrl && (
+                <a
+                  href={generated.whatsappWebUrl}
+                  target="staysetu_whatsapp_web"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#25D366] px-3 text-xs font-semibold text-white hover:bg-[#22bf5b]"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>Open WhatsApp Web</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
               {generated.whatsappUrl && (
                 <a
                   href={generated.whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#25D366] px-3 text-xs font-semibold text-white hover:bg-[#22bf5b]"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E7E0D7] bg-white px-3 text-xs font-semibold text-[#40243B] hover:bg-[#FAF4E8]"
                 >
-                  <MessageCircle className="h-3.5 w-3.5" />
-                  <span>Open WhatsApp</span>
+                  <span>App (wa.me)</span>
                   <ExternalLink className="h-3 w-3" />
                 </a>
               )}

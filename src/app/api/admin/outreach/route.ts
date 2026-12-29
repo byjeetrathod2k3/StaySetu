@@ -9,6 +9,7 @@ import { generateToken, hashToken, newId } from "@/lib/crypto";
 import {
   buildOwnerOutreachMessage,
   buildWhatsAppUrl,
+  buildWhatsAppWebUrl,
   maskPhone,
   normalizeIndianPhone,
 } from "@/lib/phone";
@@ -146,6 +147,10 @@ export async function POST(req: NextRequest) {
       phone: phoneNormalized,
       message,
     });
+    const whatsappWebUrl = buildWhatsAppWebUrl({
+      phone: phoneNormalized,
+      message,
+    });
 
     await db.insert(schema.auditLogs).values({
       id: newId("aud"),
@@ -164,6 +169,7 @@ export async function POST(req: NextRequest) {
         status,
         claimUrl,
         whatsappUrl,
+        whatsappWebUrl,
         message,
         maskedPhone: maskPhone(phoneNormalized),
         expiresAt: expiresAt.toISOString(),

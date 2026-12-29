@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildOwnerOutreachMessage,
   buildWhatsAppUrl,
+  buildWhatsAppWebUrl,
   maskPhone,
   normalizeIndianPhone,
   toWhatsAppE164,
@@ -40,6 +41,11 @@ describe("Owner Outreach Phone & WhatsApp Helpers", () => {
     expect(waUrl).not.toBeNull();
     expect(waUrl).toMatch(/^https:\/\/wa\.me\/919876543210\?text=/);
     expect(waUrl).toContain(encodeURIComponent(claimUrl));
+
+    const waWebUrl = buildWhatsAppWebUrl({ phone: "+91 98765 43210", message: msg });
+    expect(waWebUrl).not.toBeNull();
+    expect(waWebUrl).toMatch(/^https:\/\/web\.whatsapp\.com\/send\?phone=919876543210&text=/);
+    expect(waWebUrl).toContain(encodeURIComponent(claimUrl));
   });
 
   it("hashes claim tokens deterministically without storing raw tokens", () => {

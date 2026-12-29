@@ -58,3 +58,12 @@ export function buildWhatsAppUrl(params: {
   if (!e164) return null;
   return `https://wa.me/${e164}?text=${encodeURIComponent(params.message)}`;
 }
+
+export function buildWhatsAppWebUrl(params: {
+  phone: string;
+  message: string;
+}): string | null {
+  const e164 = toWhatsAppE164(params.phone);
+  if (!e164) return null;
+  return `https://web.whatsapp.com/send?phone=${e164}&text=${encodeURIComponent(params.message)}`;
+}
