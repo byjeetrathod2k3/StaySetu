@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   CheckCircle2,
@@ -69,7 +69,9 @@ export function OwnerOutreachPanel({
     null
   );
   const [copiedType, setCopiedType] = useState<"link" | "message" | null>(null);
+  const [autoOpenWhatsApp, setAutoOpenWhatsApp] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const waTabRef = useRef<Window | null>(null);
 
   const loadTokens = async () => {
     setLoadingTokens(true);
@@ -140,13 +142,24 @@ export function OwnerOutreachPanel({
       });
   }, [properties, latestTokenByProp, filterMode, search]);
 
-  async function handleGenerate(prop: OutreachProperty, autoOpenWeb = true) {
+  async function handleGenerate(prop: OutreachProperty) {
     setError(null);
     setGeneratingId(prop.id);
-    // Open synchronously before await so browsers don't block the WhatsApp Web tab
-    const waWin = autoOpenWeb
-      ? window.open("about:blank", "staysetu_whatsapp_web")
-      : null;
+
+    // Reuse existing StaySetu WhatsApp tab if still accessible; otherwise open synchronously before await
+    let waWin: Window | null = null;
+    let openedFresh = false;
+    if (autoOpenWhatsApp) {
+      if (waTabRef.current && !waTabRef.current.closed) {
+        waWin = waTabRef.current;
+      } else {
+        waWin = window.open("about:blank", "staysetu_whatsapp_web");
+        if (waWin) {
+          waTabRef.current = waWin;
+          openedFresh = true;
+        }
+      }
+    }
     try {
       const res = await fetch("/api/admin/outreach", {
         method: "POST",
@@ -155,12 +168,16 @@ export function OwnerOutreachPanel({
       });
       const data = await res.json();
       if (!res.ok) {
-        if (waWin && !waWin.closed) waWin.close();
+        if (openedFresh && waWin && !waWin.closed) waWin.close();
         setError(data.error || "Failed to generate WhatsApp link");
         return;
       }
-      if (waWin && !waWin.closed && data.whatsappWebUrl) {
+      if (autoOpenWhatsApp && waWin && !waWin.closed && data.whatsappWebUrl) {
         waWin.location.href = data.whatsappWebUrl;
+        waWin.focus();
+      } else if (!autoOpenWhatsApp && data.message) {
+        // When auto-open is off, copy message automatically for instant paste into existing WhatsApp Web
+        copyText(data.message, "message");
       }
       setGenerated({
         propertyId: prop.id,
@@ -181,7 +198,7 @@ export function OwnerOutreachPanel({
       setLastSentPropertyId(prop.id);
       await loadTokens();
     } catch {
-      if (waWin && !waWin.closed) waWin.close();
+      if (openedFresh && waWin && !waWin.closed) waWin.close();
       setError("Network error while generating outreach link.");
     } finally {
       setGeneratingId(null);
@@ -222,7 +239,7 @@ export function OwnerOutreachPanel({
           </Button>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-3">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
           <div className="relative min-w-[220px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6A5864]" />
             <Input
@@ -252,6 +269,15 @@ export function OwnerOutreachPanel({
             <option value="sent">Invite Sent</option>
             <option value="claimed">Claimed by Owner</option>
           </Select>
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#E7E0D7] bg-white px-3 py-2 text-xs font-medium text-[#40243B]">
+            <input
+              type="checkbox"
+              checked={autoOpenWhatsApp}
+              onChange={(e) => setAutoOpenWhatsApp(e.target.checked)}
+              className="h-3.5 w-3.5 accent-[#40243B]"
+            />
+            <span>Auto-open WhatsApp Web tab</span>
+          </label>
         </div>
       </div>
 
