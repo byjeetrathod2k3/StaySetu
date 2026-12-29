@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  Check,
   CheckCircle2,
   Copy,
   ExternalLink,
@@ -10,6 +11,7 @@ import {
   Phone,
   RefreshCw,
   Search,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +41,7 @@ interface OutreachTokenRecord {
 interface GeneratedOutreach {
   propertyId: string;
   pgTitle: string;
+  localityName: string;
   tokenId: string;
   claimUrl: string;
   whatsappUrl: string | null;
@@ -46,6 +49,7 @@ interface GeneratedOutreach {
   message: string;
   maskedPhone: string;
   expiresAt: string;
+  generatedAtLabel: string;
 }
 
 export function OwnerOutreachPanel({
@@ -61,6 +65,9 @@ export function OwnerOutreachPanel({
   const [search, setSearch] = useState("");
   const [generatingId, setGeneratingId] = useState<string | null>(null);
   const [generated, setGenerated] = useState<GeneratedOutreach | null>(null);
+  const [lastSentPropertyId, setLastSentPropertyId] = useState<string | null>(
+    null
+  );
   const [copiedType, setCopiedType] = useState<"link" | "message" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -158,6 +165,7 @@ export function OwnerOutreachPanel({
       setGenerated({
         propertyId: prop.id,
         pgTitle: prop.title,
+        localityName: prop.localityName,
         tokenId: data.tokenId,
         claimUrl: data.claimUrl,
         whatsappUrl: data.whatsappUrl,
@@ -165,7 +173,12 @@ export function OwnerOutreachPanel({
         message: data.message,
         maskedPhone: data.maskedPhone,
         expiresAt: data.expiresAt,
+        generatedAtLabel: new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
       });
+      setLastSentPropertyId(prop.id);
       await loadTokens();
     } catch {
       if (waWin && !waWin.closed) waWin.close();
@@ -249,66 +262,134 @@ export function OwnerOutreachPanel({
       )}
 
       {generated && (
-        <div className="rounded-xl border-2 border-[#40243B]/30 bg-white p-4 shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#40243B]">
-                Ready to Send — {generated.pgTitle} ({generated.maskedPhone})
-              </p>
-              <p className="text-[11px] text-[#6A5864]">
-                Link expires in 7 days. Owner will confirm their mobile number
-                and land directly on the PG photo uploader.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {generated.whatsappWebUrl && (
-                <a
-                  href={generated.whatsappWebUrl}
-                  target="staysetu_whatsapp_web"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#25D366] px-3 text-xs font-semibold text-white hover:bg-[#22bf5b]"
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+          onClick={() => setGenerated(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="outreach-modal-title"
+            className="w-full max-w-xl rounded-2xl border border-[#E7E0D7] bg-[#FFFAF1] p-5 shadow-2xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className="bg-emerald-100 text-emerald-800">
+                    <CheckCircle2 className="mr-1 h-3 w-3" />
+                    Ready to Send ({generated.generatedAtLabel})
+                  </Badge>
+                  <span className="font-mono text-[11px] text-[#6A5864]">
+                    #{generated.tokenId.slice(-6)}
+                  </span>
+                </div>
+                <h3
+                  id="outreach-modal-title"
+                  className="mt-2 text-lg font-bold text-[#40243B]"
                 >
-                  <MessageCircle className="h-3.5 w-3.5" />
-                  <span>Open WhatsApp Web</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
-              {generated.whatsappUrl && (
+                  {generated.pgTitle}
+                </h3>
+                <p className="text-xs text-[#6A5864]">
+                  {generated.localityName} •{" "}
+                  <span className="font-mono font-semibold text-[#40243B]">
+                    {generated.maskedPhone}
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close outreach modal"
+                onClick={() => setGenerated(null)}
+                className="rounded-lg p-1.5 text-[#6A5864] hover:bg-[#E7E0D7]/50 hover:text-[#40243B]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-[#E7E0D7] bg-white p-3">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6A5864]">
+                  WhatsApp Message Preview
+                </span>
                 <a
-                  href={generated.whatsappUrl}
+                  href={generated.claimUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E7E0D7] bg-white px-3 text-xs font-semibold text-[#40243B] hover:bg-[#FAF4E8]"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#40243B] underline"
                 >
-                  <span>App (wa.me)</span>
+                  Preview Claim Page
                   <ExternalLink className="h-3 w-3" />
                 </a>
-              )}
+              </div>
+              <Textarea
+                readOnly
+                rows={6}
+                value={generated.message}
+                className="bg-[#FAF4E8] font-mono text-xs"
+              />
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                {generated.whatsappWebUrl && (
+                  <a
+                    href={generated.whatsappWebUrl}
+                    target="staysetu_whatsapp_web"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#25D366] px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-[#22bf5b]"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    <span>Open WhatsApp Web</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => copyText(generated.message, "message")}
+                >
+                  {copiedType === "message" ? (
+                    <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  {copiedType === "message" ? "Copied!" : "Copy Message"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => copyText(generated.claimUrl, "link")}
+                >
+                  {copiedType === "link" ? (
+                    <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  {copiedType === "link" ? "Copied Link!" : "Copy Link"}
+                </Button>
+                {generated.whatsappUrl && (
+                  <a
+                    href={generated.whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#E7E0D7] bg-white px-2.5 text-xs font-medium text-[#6A5864] hover:bg-[#FAF4E8] hover:text-[#40243B]"
+                  >
+                    <span>App</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+
               <Button
                 size="sm"
-                variant="outline"
-                onClick={() => copyText(generated.message, "message")}
+                variant="ghost"
+                onClick={() => setGenerated(null)}
               >
-                <Copy className="mr-1.5 h-3.5 w-3.5" />
-                {copiedType === "message" ? "Copied Message!" : "Copy Message"}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => copyText(generated.claimUrl, "link")}
-              >
-                <Copy className="mr-1.5 h-3.5 w-3.5" />
-                {copiedType === "link" ? "Copied Link!" : "Copy Link"}
+                Done
               </Button>
             </div>
           </div>
-
-          <Textarea
-            readOnly
-            rows={5}
-            value={generated.message}
-            className="mt-3 bg-[#FAF4E8] font-mono text-xs"
-          />
         </div>
       )}
 
@@ -338,11 +419,24 @@ export function OwnerOutreachPanel({
                 rows.slice(0, 100).map((p) => {
                   const tok = latestTokenByProp.get(p.id);
                   const tokStatus = tok?.status || "not_sent";
+                  const isLastSent = lastSentPropertyId === p.id;
                   return (
-                    <tr key={p.id} className="hover:bg-[#FAF4E8]/50">
+                    <tr
+                      key={p.id}
+                      className={
+                        isLastSent
+                          ? "bg-[#FAF4E8] ring-1 ring-inset ring-[#40243B]/20"
+                          : "hover:bg-[#FAF4E8]/50"
+                      }
+                    >
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-[#40243B]">
-                          {p.title}
+                        <div className="flex items-center gap-2 font-semibold text-[#40243B]">
+                          <span>{p.title}</span>
+                          {isLastSent && (
+                            <span className="rounded bg-[#40243B] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                              Just Sent
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] text-[#6A5864]">
                           {p.localityName}
