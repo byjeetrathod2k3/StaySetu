@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Copy, ExternalLink, ImageIcon, PlusCircle, ShieldCheck, X } from "lucide-react";
+import { CheckCircle2, Copy, ExternalLink, ImageIcon, Pencil, PlusCircle, ShieldCheck, Trash2, X } from "lucide-react";
 import { PropertyPhotoManager } from "@/components/owner/PropertyPhotoManager";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,10 +15,27 @@ interface OwnerProperty {
   id: string;
   slug: string;
   title: string;
+  description?: string;
   propertyType: string;
+  genderPolicy?: string;
+  cityId?: string;
+  localityId?: string;
+  addressLine?: string;
+  pinCode?: string;
   minRent: number;
+  maxRent?: number;
+  securityDeposit?: number;
+  electricityCharges?: string;
+  foodIncluded?: boolean;
+  foodType?: string;
+  furnishedStatus?: string;
+  curfewTime?: string;
   availableBeds: number;
   totalBeds: number;
+  contactConsent?: boolean;
+  contactPhone?: string;
+  whatsappNumber?: string;
+  contactEmail?: string;
   status: string;
   verificationStatus: string;
   viewsCount: number;
@@ -110,6 +127,8 @@ export function OwnerPortalClient({
     };
   });
   const [savingPhotos, setSavingPhotos] = useState(false);
+  const [editingProp, setEditingProp] = useState<OwnerProperty | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [contactConsent, setContactConsent] = useState(true);
   const [contactPhone, setContactPhone] = useState("");
@@ -256,6 +275,86 @@ export function OwnerPortalClient({
     } else {
       const errData = await res.json().catch(() => ({}));
       setErrorMsg(errData.error || "Failed to update property.");
+    }
+  }
+
+  async function saveEditedProperty(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingProp) return;
+    setErrorMsg(null);
+    setSavingEdit(true);
+    try {
+      const res = await fetch("/api/owner/properties", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingProp.id,
+          title: editingProp.title,
+          description: editingProp.description,
+          propertyType: editingProp.propertyType,
+          genderPolicy: editingProp.genderPolicy,
+          localityId: editingProp.localityId,
+          addressLine: editingProp.addressLine,
+          pinCode: editingProp.pinCode,
+          minRent: Number(editingProp.minRent),
+          maxRent: Math.max(
+            Number(editingProp.minRent),
+            Number(editingProp.maxRent ?? editingProp.minRent)
+          ),
+          securityDeposit: Number(editingProp.securityDeposit ?? 0),
+          electricityCharges: editingProp.electricityCharges,
+          foodIncluded: editingProp.foodIncluded,
+          foodType: editingProp.foodType,
+          furnishedStatus: editingProp.furnishedStatus,
+          curfewTime: editingProp.curfewTime,
+          totalBeds: Number(editingProp.totalBeds),
+          availableBeds: Number(editingProp.availableBeds),
+          contactConsent: editingProp.contactConsent,
+          contactPhone: editingProp.contactPhone?.trim() || null,
+          whatsappNumber: editingProp.whatsappNumber?.trim() || null,
+          contactEmail: editingProp.contactEmail?.trim() || null,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data.error || "Failed to update property details.");
+        return;
+      }
+      setStatusMsg(`Updated "${editingProp.title}" successfully.`);
+      setEditingProp(null);
+      await refreshProps();
+      router.refresh();
+    } catch {
+      setErrorMsg("Network error while saving property changes.");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function deleteProperty(prop: OwnerProperty) {
+    if (
+      !confirm(
+        `Permanently delete "${prop.title}"? This removes the listing and all its rooms.`
+      )
+    ) {
+      return;
+    }
+    setErrorMsg(null);
+    try {
+      const res = await fetch(
+        `/api/owner/properties?id=${encodeURIComponent(prop.id)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data.error || "Failed to delete property.");
+        return;
+      }
+      setProps((prev) => prev.filter((p) => p.id !== prop.id));
+      setStatusMsg(`Deleted "${prop.title}".`);
+      router.refresh();
+    } catch {
+      setErrorMsg("Network error while deleting property.");
     }
   }
 
@@ -416,6 +515,16 @@ export function OwnerPortalClient({
               ? "Add Photos (0)"
               : `Photos (${r.images?.length ?? 0})`}
           </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            title="Edit property details"
+            onClick={() => setEditingProp({ ...r })}
+          >
+            <Pencil className="h-3 w-3" />
+            <span>Edit</span>
+          </Button>
           <Link
             href={`/property/${r.slug}`}
             target="_blank"
@@ -445,6 +554,17 @@ export function OwnerPortalClient({
               Archive
             </Button>
           )}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            title="Delete property"
+            onClick={() => deleteProperty(r)}
+            className="border-red-200 text-[#AE432E] hover:bg-red-50"
+          >
+            <Trash2 className="h-3 w-3" />
+            <span>Delete</span>
+          </Button>
         </div>
       ),
     },
@@ -1118,6 +1238,313 @@ export function OwnerPortalClient({
             </div>
           )}
         </section>
+      )}
+
+      {/* Edit Property Details Modal */}
+      {editingProp && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-prop-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <form
+            onSubmit={saveEditedProperty}
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E7E0D7] bg-white p-5 shadow-xl sm:p-6 space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#E7E0D7] pb-3">
+              <div>
+                <h2
+                  id="edit-prop-modal-title"
+                  className="text-lg font-bold text-[#40243B]"
+                >
+                  Edit Property Details
+                </h2>
+                <p className="text-xs text-[#6A5864]">{editingProp.title}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close edit modal"
+                onClick={() => setEditingProp(null)}
+                className="rounded-lg p-1.5 text-[#6A5864] hover:bg-[#FFFAF1] cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold">Property Name</label>
+                <Input
+                  required
+                  minLength={5}
+                  value={editingProp.title}
+                  onChange={(e) =>
+                    setEditingProp({ ...editingProp, title: e.target.value })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold">Type</label>
+                <Select
+                  value={editingProp.propertyType}
+                  onChange={(e) =>
+                    setEditingProp({ ...editingProp, propertyType: e.target.value })
+                  }
+                  className="mt-1"
+                >
+                  <option value="pg">PG</option>
+                  <option value="hostel">Hostel</option>
+                  <option value="coliving">Co-Living</option>
+                  <option value="private_room">Private Room</option>
+                  <option value="shared_apartment">Shared Apartment</option>
+                </Select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold">Gender Policy</label>
+                <Select
+                  value={editingProp.genderPolicy || "boys"}
+                  onChange={(e) =>
+                    setEditingProp({ ...editingProp, genderPolicy: e.target.value })
+                  }
+                  className="mt-1"
+                >
+                  <option value="boys">Boys</option>
+                  <option value="girls">Girls</option>
+                  <option value="unisex">Unisex</option>
+                </Select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold">Locality</label>
+                <Select
+                  value={editingProp.localityId || localities[0]?.id || ""}
+                  onChange={(e) =>
+                    setEditingProp({ ...editingProp, localityId: e.target.value })
+                  }
+                  className="mt-1"
+                >
+                  {localities.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold">PIN Code</label>
+                <Input
+                  required
+                  pattern="\d{6}"
+                  maxLength={6}
+                  value={editingProp.pinCode || ""}
+                  onChange={(e) =>
+                    setEditingProp({ ...editingProp, pinCode: e.target.value })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold">Street Address</label>
+                <Input
+                  required
+                  minLength={5}
+                  value={editingProp.addressLine || ""}
+                  onChange={(e) =>
+                    setEditingProp({ ...editingProp, addressLine: e.target.value })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold">Description</label>
+                <Textarea
+                  required
+                  minLength={20}
+                  rows={3}
+                  value={editingProp.description || ""}
+                  onChange={(e) =>
+                    setEditingProp({ ...editingProp, description: e.target.value })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold">Min Rent (₹)</label>
+                <Input
+                  type="number"
+                  min={1000}
+                  value={editingProp.minRent}
+                  onChange={(e) =>
+                    setEditingProp({
+                      ...editingProp,
+                      minRent: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold">Max Rent (₹)</label>
+                <Input
+                  type="number"
+                  min={1000}
+                  value={editingProp.maxRent ?? editingProp.minRent}
+                  onChange={(e) =>
+                    setEditingProp({
+                      ...editingProp,
+                      maxRent: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold">Deposit (₹)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={editingProp.securityDeposit ?? 0}
+                  onChange={(e) =>
+                    setEditingProp({
+                      ...editingProp,
+                      securityDeposit: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold">Furnishing</label>
+                <Select
+                  value={editingProp.furnishedStatus || "fully_furnished"}
+                  onChange={(e) =>
+                    setEditingProp({
+                      ...editingProp,
+                      furnishedStatus: e.target.value,
+                    })
+                  }
+                  className="mt-1"
+                >
+                  <option value="fully_furnished">Fully Furnished</option>
+                  <option value="semi_furnished">Semi Furnished</option>
+                  <option value="unfurnished">Unfurnished</option>
+                </Select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold">Total Beds</label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={editingProp.totalBeds}
+                  onChange={(e) =>
+                    setEditingProp({
+                      ...editingProp,
+                      totalBeds: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold">Available Beds</label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={editingProp.availableBeds}
+                  onChange={(e) =>
+                    setEditingProp({
+                      ...editingProp,
+                      availableBeds: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold">Contact Phone</label>
+                <Input
+                  type="tel"
+                  value={editingProp.contactPhone || ""}
+                  onChange={(e) =>
+                    setEditingProp({
+                      ...editingProp,
+                      contactPhone: e.target.value,
+                    })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold">WhatsApp Number</label>
+                <Input
+                  type="tel"
+                  value={editingProp.whatsappNumber || ""}
+                  onChange={(e) =>
+                    setEditingProp({
+                      ...editingProp,
+                      whatsappNumber: e.target.value,
+                    })
+                  }
+                  className="mt-1"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingProp.contactConsent)}
+                    onChange={(e) =>
+                      setEditingProp({
+                        ...editingProp,
+                        contactConsent: e.target.checked,
+                      })
+                    }
+                    className="h-4 w-4 accent-[#126859]"
+                  />
+                  Show my phone &amp; WhatsApp publicly on StaySetu listing
+                </label>
+              </div>
+            </div>
+
+            {errorMsg && (
+              <p className="text-xs font-medium text-[#AE432E]">{errorMsg}</p>
+            )}
+
+            <div className="flex flex-col-reverse gap-2 border-t border-[#E7E0D7] pt-3 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full sm:w-auto"
+                onClick={() => setEditingProp(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingEdit}
+                className="w-full sm:w-auto"
+              >
+                {savingEdit ? "Saving..." : "Save Changes"}
+              </Button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Manage Photos Modal for Existing Property */}

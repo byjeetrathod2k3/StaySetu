@@ -224,6 +224,56 @@ export async function POST(req: NextRequest) {
   }
 }
 
+const updatePropertySchema = z.object({
+  id: z.string().trim().min(1),
+  duplicateAsDraft: z.boolean().optional(),
+  title: z.string().trim().min(5).max(140).optional(),
+  description: z.string().trim().min(20).max(2000).optional(),
+  propertyType: z
+    .enum(["pg", "hostel", "coliving", "private_room", "shared_apartment"])
+    .optional(),
+  genderPolicy: z.enum(["boys", "girls", "unisex"]).optional(),
+  localityId: z.string().trim().min(1).optional(),
+  addressLine: z.string().trim().min(5).max(240).optional(),
+  pinCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Valid 6-digit PIN code required")
+    .optional(),
+  minRent: z.number().int().min(1000).max(100000).optional(),
+  maxRent: z.number().int().min(1000).max(150000).optional(),
+  securityDeposit: z.number().int().min(0).max(200000).optional(),
+  electricityCharges: z.string().trim().max(120).optional(),
+  foodIncluded: z.boolean().optional(),
+  foodType: z.enum(["veg_only", "veg_nonveg", "none"]).optional(),
+  furnishedStatus: z
+    .enum(["fully_furnished", "semi_furnished", "unfurnished"])
+    .optional(),
+  curfewTime: z.string().trim().max(60).optional(),
+  totalBeds: z.number().int().min(1).max(500).optional(),
+  availableBeds: z.number().int().min(0).max(500).optional(),
+  contactConsent: z.boolean().optional(),
+  contactPhone: z.string().trim().max(20).optional().nullable(),
+  whatsappNumber: z.string().trim().max(20).optional().nullable(),
+  contactEmail: z.string().trim().email().optional().or(z.literal("")).nullable(),
+  images: z
+    .array(
+      z
+        .string()
+        .trim()
+        .refine(
+          (u) =>
+            u.startsWith("/uploads/") ||
+            u.startsWith("/images/") ||
+            u.startsWith("https://"),
+          "Invalid image URL"
+        )
+    )
+    .max(10)
+    .optional(),
+  status: z.enum(["draft", "pending_review", "archived"]).optional(),
+});
+
 export async function PATCH(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user || (user.role !== "owner" && user.role !== "admin")) {
@@ -231,15 +281,20 @@ export async function PATCH(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
-    const { id, minRent, availableBeds, status, duplicateAsDraft, images } = body;
-    if (!id) return NextResponse.json({ error: "Missing property id" }, { status: 400 });
+    const parsed = updatePropertySchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid property update fields", issues: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
 
+    const d = parsed.data;
     const db = await getDb();
     const existing = await db
       .select()
       .from(schema.properties)
-      .where(eq(schema.properties.id, id))
+      .where(eq(schema.properties.id, d.id))
       .limit(1);
 
     if (existing.length === 0) {
@@ -249,7 +304,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    if (duplicateAsDraft) {
+    if (d.duplicateAsDraft) {
       const src = existing[0];
       const newPropId = newId("prop");
       const newSlug = `${src.slug}-copy-${newPropId.slice(-4)}`;
@@ -272,40 +327,120 @@ export async function PATCH(req: NextRequest) {
       updatedAt: new Date(),
       lastConfirmedAt: new Date(),
     };
-    if (typeof minRent === "number" && minRent >= 1000) {
-      updates.minRent = minRent;
-      updates.maxRent = Math.max(minRent, existing[0].maxRent);
+
+    if (d.title !== undefined) updates.title = d.title;
+    if (d.description !== undefined) updates.description = d.description;
+    if (d.propertyType !== undefined) updates.propertyType = d.propertyType;
+    if (d.genderPolicy !== undefined) updates.genderPolicy = d.genderPolicy;
+    if (d.addressLine !== undefined) updates.addressLine = d.addressLine;
+    if (d.pinCode !== undefined) updates.pinCode = d.pinCode;
+    if (d.securityDeposit !== undefined) updates.securityDeposit = d.securityDeposit;
+    if (d.electricityCharges !== undefined)
+      updates.electricityCharges = d.electricityCharges || "Extra as per meter";
+    if (d.foodIncluded !== undefined) updates.foodIncluded = d.foodIncluded;
+    if (d.foodType !== undefined) updates.foodType = d.foodType;
+    if (d.furnishedStatus !== undefined) updates.furnishedStatus = d.furnishedStatus;
+    if (d.curfewTime !== undefined) updates.curfewTime = d.curfewTime || "No curfew";
+    if (d.totalBeds !== undefined) updates.totalBeds = d.totalBeds;
+    if (d.availableBeds !== undefined) updates.availableBeds = d.availableBeds;
+    if (d.contactConsent !== undefined) updates.contactConsent = d.contactConsent;
+    if (d.contactPhone !== undefined) updates.contactPhone = d.contactPhone || null;
+    if (d.whatsappNumber !== undefined)
+      updates.whatsappNumber = d.whatsappNumber || null;
+    if (d.contactEmail !== undefined) updates.contactEmail = d.contactEmail || null;
+    if (d.status !== undefined) updates.status = d.status;
+
+    if (d.localityId !== undefined && d.localityId !== existing[0].localityId) {
+      const [loc] = await db
+        .select()
+        .from(schema.localities)
+        .where(eq(schema.localities.id, d.localityId))
+        .limit(1);
+      if (!loc) {
+        return NextResponse.json({ error: "Invalid locality" }, { status: 400 });
+      }
+      updates.localityId = loc.id;
+      updates.cityId = loc.cityId;
     }
-    if (typeof availableBeds === "number" && availableBeds >= 0) {
-      updates.availableBeds = availableBeds;
+
+    if (d.minRent !== undefined || d.maxRent !== undefined) {
+      const nextMin = d.minRent ?? existing[0].minRent;
+      const nextMax = Math.max(nextMin, d.maxRent ?? existing[0].maxRent);
+      updates.minRent = nextMin;
+      updates.maxRent = nextMax;
     }
-    if (Array.isArray(images)) {
-      const validImages = images
-        .filter(
-          (u): u is string =>
-            typeof u === "string" &&
-            (u.startsWith("/uploads/") ||
-              u.startsWith("/images/") ||
-              u.startsWith("https://"))
-        )
-        .slice(0, 10);
-      updates.images = JSON.stringify(validImages);
-    }
-    // Owners can only move to draft, pending_review, or archived (never directly verified)
-    if (
-      typeof status === "string" &&
-      ["draft", "pending_review", "archived"].includes(status)
-    ) {
-      updates.status = status;
+
+    if (d.images !== undefined) {
+      updates.images = JSON.stringify(d.images);
     }
 
     await db
       .update(schema.properties)
       .set(updates)
-      .where(eq(schema.properties.id, id));
+      .where(eq(schema.properties.id, d.id));
+
+    await db.insert(schema.auditLogs).values({
+      id: newId("aud"),
+      actorId: user.id,
+      action: "property_updated",
+      entityType: "property",
+      entityId: d.id,
+      details: JSON.stringify({ fields: Object.keys(updates) }),
+    });
 
     return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ error: "Update failed" }, { status: 500 });
+  } catch (err) {
+    console.error("Update property error:", err);
+    const detail = err instanceof Error ? err.message : "Unknown error";
+    return NextResponse.json({ error: `Update failed: ${detail}` }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user || (user.role !== "owner" && user.role !== "admin")) {
+    return NextResponse.json({ error: "Owner access required" }, { status: 403 });
+  }
+
+  try {
+    let id = req.nextUrl.searchParams.get("id")?.trim() || "";
+    if (!id) {
+      const body = await req.json().catch(() => ({}));
+      id = typeof body?.id === "string" ? body.id.trim() : "";
+    }
+    if (!id) {
+      return NextResponse.json({ error: "Missing property id" }, { status: 400 });
+    }
+
+    const db = await getDb();
+    const existing = await db
+      .select({ id: schema.properties.id, ownerId: schema.properties.ownerId, title: schema.properties.title })
+      .from(schema.properties)
+      .where(eq(schema.properties.id, id))
+      .limit(1);
+
+    if (existing.length === 0) {
+      return NextResponse.json({ error: "Property not found" }, { status: 404 });
+    }
+    if (existing[0].ownerId !== user.id && user.role !== "admin") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    await db.delete(schema.properties).where(eq(schema.properties.id, id));
+
+    await db.insert(schema.auditLogs).values({
+      id: newId("aud"),
+      actorId: user.id,
+      action: "property_deleted",
+      entityType: "property",
+      entityId: id,
+      details: JSON.stringify({ title: existing[0].title }),
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("Delete property error:", err);
+    const detail = err instanceof Error ? err.message : "Unknown error";
+    return NextResponse.json({ error: `Delete failed: ${detail}` }, { status: 500 });
   }
 }
