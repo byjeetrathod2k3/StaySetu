@@ -508,9 +508,9 @@ export function OwnerPortalClient({
       )}
 
       {activeTab === "create" && (
-        <section className="rounded-xl border border-[#E7E0D7] bg-white p-6">
-          <div className="flex items-center justify-between border-b border-[#E7E0D7] pb-3">
-            <h2 className="text-lg font-bold text-[#40243B]">
+        <section className="rounded-xl border border-[#E7E0D7] bg-white p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E0D7] pb-3">
+            <h2 className="text-base font-bold text-[#40243B] sm:text-lg">
               Submit Property Listing (Step {step} of 3)
             </h2>
             <span className="text-xs text-[#6A5864]">Draft autosaved locally</span>
@@ -617,8 +617,36 @@ export function OwnerPortalClient({
                   className="mt-1"
                 />
               </div>
+              {errorMsg && (
+                <p className="sm:col-span-2 text-xs font-medium text-[#AE432E]">
+                  {errorMsg}
+                </p>
+              )}
               <div className="sm:col-span-2 flex justify-end">
-                <Button type="button" onClick={() => setStep(2)}>
+                <Button
+                  type="button"
+                  className="w-full sm:w-auto"
+                  onClick={() => {
+                    if (title.trim().length < 5) {
+                      setErrorMsg("Property name must be at least 5 characters.");
+                      return;
+                    }
+                    if (!/^\d{6}$/.test(pinCode.trim())) {
+                      setErrorMsg("Please enter a valid 6-digit PIN code.");
+                      return;
+                    }
+                    if (addressLine.trim().length < 5) {
+                      setErrorMsg("Street address must be at least 5 characters.");
+                      return;
+                    }
+                    if (description.trim().length < 20) {
+                      setErrorMsg("Description must be at least 20 characters.");
+                      return;
+                    }
+                    setErrorMsg(null);
+                    setStep(2);
+                  }}
+                >
                   Next: Pricing &amp; Amenities →
                 </Button>
               </div>
@@ -803,11 +831,20 @@ export function OwnerPortalClient({
 
               <PropertyPhotoManager images={images} onChange={setImages} />
 
-              <div className="flex justify-between">
-                <Button type="button" variant="outline" onClick={() => setStep(1)}>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full sm:w-auto"
+                  onClick={() => setStep(1)}
+                >
                   ← Back
                 </Button>
-                <Button type="button" onClick={() => setStep(3)}>
+                <Button
+                  type="button"
+                  className="w-full sm:w-auto"
+                  onClick={() => setStep(3)}
+                >
                   Next: Contact &amp; Preview →
                 </Button>
               </div>
@@ -890,19 +927,29 @@ export function OwnerPortalClient({
 
               {errorMsg && <p className="text-xs font-medium text-[#AE432E]">{errorMsg}</p>}
 
-              <div className="flex flex-wrap justify-between gap-2">
-                <Button type="button" variant="outline" onClick={() => setStep(2)}>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-between">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full sm:w-auto"
+                  onClick={() => setStep(2)}
+                >
                   ← Back
                 </Button>
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <Button
                     type="button"
                     variant="secondary"
+                    className="w-full sm:w-auto"
                     onClick={() => submitProperty(false)}
                   >
                     Save as Draft
                   </Button>
-                  <Button type="button" onClick={() => submitProperty(true)}>
+                  <Button
+                    type="button"
+                    className="w-full sm:w-auto"
+                    onClick={() => submitProperty(true)}
+                  >
                     Submit for Moderation Review
                   </Button>
                 </div>
