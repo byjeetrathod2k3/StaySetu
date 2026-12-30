@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Copy, ImageIcon, PlusCircle, ShieldCheck, X } from "lucide-react";
+import { CheckCircle2, Copy, ExternalLink, ImageIcon, PlusCircle, ShieldCheck, X } from "lucide-react";
 import { PropertyPhotoManager } from "@/components/owner/PropertyPhotoManager";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -317,7 +317,8 @@ export function OwnerPortalClient({
             {r.title}
           </Link>
           <div className="text-[11px] text-[#6A5864] uppercase">
-            {r.propertyType.replace("_", " ")}
+            {r.propertyType.replace("_", " ")} ·{" "}
+            {Array.isArray(r.images) ? r.images.length : 0} photo(s)
           </div>
         </div>
       ),
@@ -396,7 +397,11 @@ export function OwnerPortalClient({
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant={
+              (Array.isArray(r.images) ? r.images.length : 0) === 0
+                ? "primary"
+                : "outline"
+            }
             title="Upload & order photos"
             onClick={() =>
               setPhotoModalProp({
@@ -407,8 +412,19 @@ export function OwnerPortalClient({
             }
           >
             <ImageIcon className="h-3 w-3" />
-            Photos ({Array.isArray(r.images) ? r.images.length : 0})
+            {(Array.isArray(r.images) ? r.images.length : 0) === 0
+              ? "Add Photos (0)"
+              : `Photos (${r.images?.length ?? 0})`}
           </Button>
+          <Link
+            href={`/property/${r.slug}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E7E0D7] px-2.5 text-xs font-medium text-[#40243B] hover:bg-[#FFFAF1]"
+          >
+            <ExternalLink className="h-3 w-3" />
+            <span>View</span>
+          </Link>
           <Button
             type="button"
             size="sm"
@@ -417,6 +433,7 @@ export function OwnerPortalClient({
             onClick={() => updateBedsOrStatus(r.id, { duplicateAsDraft: true })}
           >
             <Copy className="h-3 w-3" />
+            <span>Duplicate</span>
           </Button>
           {r.status !== "archived" && (
             <Button
@@ -502,6 +519,39 @@ export function OwnerPortalClient({
           {statusMsg}
         </div>
       )}
+      {activeTab === "properties" &&
+        props.some((p) => !p.images || p.images.length === 0) && (() => {
+          const firstMissing = props.find(
+            (p) => !p.images || p.images.length === 0
+          )!;
+          return (
+            <div className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="text-xs text-amber-950">
+                <p className="font-bold">
+                  Photos needed for &ldquo;{firstMissing.title}&rdquo;
+                </p>
+                <p className="mt-0.5 text-amber-900">
+                  Listings with clear photos (Exterior, Room, Bathroom &amp; Common Area) get 3x more student inquiries.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                className="w-full shrink-0 sm:w-auto"
+                onClick={() =>
+                  setPhotoModalProp({
+                    id: firstMissing.id,
+                    title: firstMissing.title,
+                    images: [],
+                  })
+                }
+              >
+                <ImageIcon className="mr-1.5 h-3.5 w-3.5" />
+                Upload Photos Now
+              </Button>
+            </div>
+          );
+        })()}
       {errorMsg && activeTab !== "create" && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">
           {errorMsg}
