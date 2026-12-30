@@ -6,6 +6,7 @@
 export type DetectedImageFormat = "jpeg" | "png" | "webp" | "heic" | "unknown";
 
 export const MAX_INPUT_BYTES = 25 * 1024 * 1024; // 25 MB raw input guard
+export const MAX_DIRECT_SERVER_BYTES = 4 * 1024 * 1024; // 4 MB safe under Vercel's 4.5 MB limit
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB server limit
 const TARGET_COMPRESSED_BYTES = 1.5 * 1024 * 1024; // 1.5 MB sweet spot
 const MAX_CANVAS_DIMENSION = 4096; // Browser 2D canvas safety ceiling
@@ -317,11 +318,18 @@ export async function processImageForUpload(
   };
 }
 
+export interface UploadResult {
+  url: string;
+  originalSize?: number;
+  compressedSize?: number;
+  savingsPercent?: number;
+}
+
 export function uploadImageWithProgress(
   file: File,
   onProgress: (percent: number) => void,
   signal?: AbortSignal
-): Promise<{ url: string }> {
+): Promise<UploadResult> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/owner/photos");
@@ -346,7 +354,12 @@ export function uploadImageWithProgress(
         const data = JSON.parse(xhr.responseText || "{}");
         if (xhr.status >= 200 && xhr.status < 300 && data.url) {
           onProgress(100);
-          resolve({ url: String(data.url) });
+          resolve({
+            url: String(data.url),
+            originalSize: typeof data.originalSize === "number" ? data.originalSize : undefined,
+            compressedSize: typeof data.compressedSize === "number" ? data.compressedSize : undefined,
+            savingsPercent: typeof data.savingsPercent === "number" ? data.savingsPercent : undefined,
+          });
         } else {
           reject(new Error(data.error || `Upload failed (${xhr.status})`));
         }

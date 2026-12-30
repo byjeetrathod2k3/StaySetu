@@ -18,6 +18,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  MAX_DIRECT_SERVER_BYTES,
+  computeSavingsPercent,
+  detectFileFormat,
   formatBytes,
   processImageForUpload,
   runWithConcurrency,
@@ -99,26 +102,43 @@ export function PropertyPhotoManager({
       let fileToUpload = existingProcessedFile;
 
       if (!fileToUpload) {
-        updateQueueItem(jobId, {
-          status: "processing",
-          progress: 10,
-          error: undefined,
-        });
-        const processed = await processImageForUpload(rawFile);
-        fileToUpload = processed.file;
+        const detected = await detectFileFormat(rawFile);
+        if (detected === "unknown") {
+          throw new Error(
+            "Unsupported file format. Please select JPEG, PNG, WebP, or HEIC/HEIF photos."
+          );
+        }
 
-        // Generate lightweight preview from compressed file if no preview yet
-        const previewUrl = URL.createObjectURL(processed.file);
-        queuePreviewsRef.current.add(previewUrl);
+        // Fast-path: if <= 4 MB, upload directly and let backend sharp() optimize & convert HEIC
+        if (rawFile.size > 0 && rawFile.size <= MAX_DIRECT_SERVER_BYTES) {
+          fileToUpload = rawFile;
+          updateQueueItem(jobId, {
+            processedFile: rawFile,
+            status: "uploading",
+            progress: 15,
+            error: undefined,
+          });
+        } else {
+          updateQueueItem(jobId, {
+            status: "processing",
+            progress: 10,
+            error: undefined,
+          });
+          const processed = await processImageForUpload(rawFile);
+          fileToUpload = processed.file;
 
-        updateQueueItem(jobId, {
-          processedFile: processed.file,
-          previewUrl,
-          compressedSize: processed.compressedSize,
-          savingsPercent: processed.savingsPercent,
-          status: "uploading",
-          progress: 20,
-        });
+          const previewUrl = URL.createObjectURL(processed.file);
+          queuePreviewsRef.current.add(previewUrl);
+
+          updateQueueItem(jobId, {
+            processedFile: processed.file,
+            previewUrl,
+            compressedSize: processed.compressedSize,
+            savingsPercent: processed.savingsPercent,
+            status: "uploading",
+            progress: 20,
+          });
+        }
       } else {
         updateQueueItem(jobId, {
           status: "uploading",
@@ -127,9 +147,27 @@ export function PropertyPhotoManager({
         });
       }
 
-      const { url } = await uploadImageWithProgress(fileToUpload, (pct) => {
-        updateQueueItem(jobId, { progress: Math.max(20, pct) });
-      });
+      let uploadRes;
+      try {
+        uploadRes = await uploadImageWithProgress(fileToUpload, (pct) => {
+          updateQueueItem(jobId, { progress: Math.max(20, pct) });
+        });
+      } catch (uploadErr) {
+        // Fallback: if direct HEIC upload failed on server, convert in browser and retry once
+        const msg = uploadErr instanceof Error ? uploadErr.message : "";
+        if (fileToUpload === rawFile && msg.toLowerCase().includes("heic")) {
+          updateQueueItem(jobId, { status: "processing", progress: 15 });
+          const converted = await processImageForUpload(rawFile);
+          fileToUpload = converted.file;
+          uploadRes = await uploadImageWithProgress(fileToUpload, (pct) => {
+            updateQueueItem(jobId, { status: "uploading", progress: Math.max(20, pct) });
+          });
+        } else {
+          throw uploadErr;
+        }
+      }
+
+      const { url, compressedSize, savingsPercent } = uploadRes;
 
       const current = [...latestImagesRef.current];
       if (
@@ -144,7 +182,16 @@ export function PropertyPhotoManager({
       latestImagesRef.current = current;
       onChange(current);
 
-      updateQueueItem(jobId, { status: "done", progress: 100 });
+      const finalCompressedSize = compressedSize ?? fileToUpload.size;
+      const finalSavings =
+        savingsPercent ?? computeSavingsPercent(rawFile.size, finalCompressedSize);
+
+      updateQueueItem(jobId, {
+        status: "done",
+        progress: 100,
+        compressedSize: finalCompressedSize,
+        savingsPercent: finalSavings,
+      });
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "Failed to process or upload image.";

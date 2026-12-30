@@ -5,8 +5,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, getCurrentUser } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
-const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_BYTES = 10 * 1024 * 1024; // 10 MB raw input (4.5 MB on Vercel serverless edge)
 const SUPABASE_BUCKET = "property-photos";
+
+type ServerFormat = "jpg" | "png" | "webp" | "heic";
 
 const MIME_BY_EXT: Record<"jpg" | "png" | "webp", string> = {
   jpg: "image/jpeg",
@@ -14,13 +16,23 @@ const MIME_BY_EXT: Record<"jpg" | "png" | "webp", string> = {
   webp: "image/webp",
 };
 
-function detectImageExtension(buf: Buffer): "jpg" | "png" | "webp" | null {
+const HEIC_BRANDS = new Set([
+  "heic",
+  "heix",
+  "hevc",
+  "hevx",
+  "heim",
+  "heis",
+  "mif1",
+  "msf1",
+  "heif",
+]);
+
+function detectImageExtension(buf: Buffer): ServerFormat | null {
   if (buf.length < 12) return null;
-  // JPEG: FF D8 FF
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
     return "jpg";
   }
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (
     buf[0] === 0x89 &&
     buf[1] === 0x50 &&
@@ -29,14 +41,48 @@ function detectImageExtension(buf: Buffer): "jpg" | "png" | "webp" | null {
   ) {
     return "png";
   }
-  // WebP: RIFF....WEBP
   if (
     buf.subarray(0, 4).toString("ascii") === "RIFF" &&
     buf.subarray(8, 12).toString("ascii") === "WEBP"
   ) {
     return "webp";
   }
+  if (buf.subarray(4, 8).toString("ascii") === "ftyp") {
+    const brand = buf.subarray(8, 12).toString("ascii").toLowerCase();
+    if (HEIC_BRANDS.has(brand)) {
+      return "heic";
+    }
+  }
   return null;
+}
+
+async function optimizeImageOnServer(
+  buffer: Buffer,
+  detected: ServerFormat
+): Promise<{ outputBuffer: Buffer; ext: "jpg" | "png" | "webp" }> {
+  try {
+    const sharpMod = await import("sharp");
+    const sharp = sharpMod.default;
+    // .rotate() applies EXIF orientation without cropping, stretching, or resizing
+    const webpBuf = await sharp(buffer)
+      .rotate()
+      .webp({ quality: 82, effort: 4 })
+      .toBuffer();
+
+    if (detected === "heic" || webpBuf.length < buffer.length) {
+      return { outputBuffer: webpBuf, ext: "webp" };
+    }
+    return { outputBuffer: buffer, ext: detected };
+  } catch (err) {
+    if (detected === "heic") {
+      throw new Error(
+        err instanceof Error
+          ? `HEIC conversion unavailable on server: ${err.message}`
+          : "HEIC conversion unavailable on server."
+      );
+    }
+    return { outputBuffer: buffer, ext: detected };
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -61,19 +107,47 @@ export async function POST(req: NextRequest) {
     }
     if (file.size === 0 || file.size > MAX_BYTES) {
       return NextResponse.json(
-        { error: "Image must be between 1 byte and 5 MB" },
+        { error: "Image must be between 1 byte and 10 MB" },
         { status: 400 }
       );
     }
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const ext = detectImageExtension(buffer);
-    if (!ext) {
+    const rawBuffer: Buffer = Buffer.from(await file.arrayBuffer());
+    const detected = detectImageExtension(rawBuffer);
+    if (!detected) {
       return NextResponse.json(
-        { error: "Unsupported image format. Only valid JPEG, PNG, or WebP files are allowed." },
+        {
+          error:
+            "Unsupported image format. Only valid JPEG, PNG, WebP, or HEIC/HEIF files are allowed.",
+        },
         { status: 400 }
       );
     }
+
+    let outputBuffer: Buffer = rawBuffer;
+    let ext: "jpg" | "png" | "webp";
+    try {
+      const optimized = await optimizeImageOnServer(rawBuffer, detected);
+      outputBuffer = optimized.outputBuffer;
+      ext = optimized.ext;
+    } catch (convErr) {
+      return NextResponse.json(
+        {
+          error:
+            convErr instanceof Error
+              ? convErr.message
+              : "Could not convert image.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const originalSize = rawBuffer.length;
+    const compressedSize = outputBuffer.length;
+    const savingsPercent =
+      compressedSize < originalSize
+        ? Math.round(((originalSize - compressedSize) / originalSize) * 100)
+        : 0;
 
     const filename = `${crypto.randomUUID()}.${ext}`;
     const sb = getSupabaseAdmin();
@@ -96,7 +170,7 @@ export async function POST(req: NextRequest) {
       const objectPath = `properties/${filename}`;
       const { error: uploadErr } = await sb.storage
         .from(SUPABASE_BUCKET)
-        .upload(objectPath, buffer, {
+        .upload(objectPath, outputBuffer, {
           contentType: MIME_BY_EXT[ext],
           cacheControl: "31536000",
           upsert: false,
@@ -110,7 +184,13 @@ export async function POST(req: NextRequest) {
         .getPublicUrl(objectPath);
 
       return NextResponse.json(
-        { ok: true, url: pubData.publicUrl },
+        {
+          ok: true,
+          url: pubData.publicUrl,
+          originalSize,
+          compressedSize,
+          savingsPercent,
+        },
         { status: 201 }
       );
     }
@@ -119,10 +199,16 @@ export async function POST(req: NextRequest) {
     await fs.mkdir(uploadDir, { recursive: true });
 
     const destPath = path.join(uploadDir, filename);
-    await fs.writeFile(destPath, buffer);
+    await fs.writeFile(destPath, outputBuffer);
 
     return NextResponse.json(
-      { ok: true, url: `/uploads/properties/${filename}` },
+      {
+        ok: true,
+        url: `/uploads/properties/${filename}`,
+        originalSize,
+        compressedSize,
+        savingsPercent,
+      },
       { status: 201 }
     );
   } catch (err) {
