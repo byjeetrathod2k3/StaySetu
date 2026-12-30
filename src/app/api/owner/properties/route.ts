@@ -46,7 +46,10 @@ const createPropertySchema = z.object({
         .string()
         .trim()
         .refine(
-          (u) => u.startsWith("/uploads/") || u.startsWith("https://"),
+          (u) =>
+            u.startsWith("/uploads/") ||
+            u.startsWith("/images/") ||
+            u.startsWith("https://"),
           "Invalid image URL"
         )
     )
@@ -119,6 +122,18 @@ export async function POST(req: NextRequest) {
     const slug = `${slugify(parsed.data.title)}-${loc.slug}-${id.slice(-4)}`;
     const status = parsed.data.submitForReview ? "pending_review" : "draft";
 
+    await db
+      .insert(schema.dataSources)
+      .values({
+        id: "src_owner_direct",
+        name: "Direct Owner Submissions",
+        sourceType: "owner_submission",
+        license: "Owner Authorized",
+        attribution: "Submitted directly by verified property owners.",
+        isAuthorized: true,
+      })
+      .onConflictDoNothing();
+
     await db.insert(schema.properties).values({
       id,
       slug,
@@ -178,6 +193,17 @@ export async function POST(req: NextRequest) {
         .onConflictDoNothing();
     }
 
+    if (user.role === "seeker") {
+      await db
+        .update(schema.users)
+        .set({ role: "owner", updatedAt: new Date() })
+        .where(eq(schema.users.id, user.id));
+    }
+    await db
+      .insert(schema.userRoles)
+      .values({ userId: user.id, role: "owner" })
+      .onConflictDoNothing();
+
     await db.insert(schema.auditLogs).values({
       id: newId("aud"),
       actorId: user.id,
@@ -190,7 +216,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, id, slug, status }, { status: 201 });
   } catch (error) {
     console.error("Create property error:", error);
-    return NextResponse.json({ error: "Failed to create property" }, { status: 500 });
+    const detail = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json(
+      { error: `Failed to create property: ${detail}` },
+      { status: 500 }
+    );
   }
 }
 
@@ -254,7 +284,9 @@ export async function PATCH(req: NextRequest) {
         .filter(
           (u): u is string =>
             typeof u === "string" &&
-            (u.startsWith("/uploads/") || u.startsWith("https://"))
+            (u.startsWith("/uploads/") ||
+              u.startsWith("/images/") ||
+              u.startsWith("https://"))
         )
         .slice(0, 10);
       updates.images = JSON.stringify(validImages);

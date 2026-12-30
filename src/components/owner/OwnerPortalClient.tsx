@@ -110,6 +110,7 @@ export function OwnerPortalClient({
     };
   });
   const [savingPhotos, setSavingPhotos] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [contactConsent, setContactConsent] = useState(true);
   const [contactPhone, setContactPhone] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
@@ -152,55 +153,62 @@ export function OwnerPortalClient({
 
   async function submitProperty(submitForReview: boolean) {
     setErrorMsg(null);
-    const res = await fetch("/api/owner/properties", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title,
-        description,
-        propertyType,
-        genderPolicy,
-        localityId,
-        addressLine,
-        pinCode,
-        minRent: Number(minRent),
-        maxRent: Math.max(Number(minRent), Number(maxRent)),
-        securityDeposit: Number(securityDeposit),
-        electricityCharges,
-        furnishedStatus,
-        curfewTime,
-        roomName,
-        sharingCapacity: Number(sharingCapacity),
-        isAc,
-        attachedBathroom,
-        totalBeds: Number(totalBeds),
-        availableBeds: Number(availableBeds),
-        foodIncluded,
-        foodType,
-        amenityIds: selectedAmenities,
-        images,
-        contactConsent,
-        contactPhone: contactPhone.trim() || undefined,
-        whatsappNumber: whatsappNumber.trim() || contactPhone.trim() || undefined,
-        contactEmail: contactEmail.trim() || undefined,
-        submitForReview,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setErrorMsg(data.error || "Failed to create listing");
-      return;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/owner/properties", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          description,
+          propertyType,
+          genderPolicy,
+          localityId,
+          addressLine,
+          pinCode,
+          minRent: Number(minRent),
+          maxRent: Math.max(Number(minRent), Number(maxRent)),
+          securityDeposit: Number(securityDeposit),
+          electricityCharges,
+          furnishedStatus,
+          curfewTime,
+          roomName,
+          sharingCapacity: Number(sharingCapacity),
+          isAc,
+          attachedBathroom,
+          totalBeds: Number(totalBeds),
+          availableBeds: Number(availableBeds),
+          foodIncluded,
+          foodType,
+          amenityIds: selectedAmenities,
+          images,
+          contactConsent,
+          contactPhone: contactPhone.trim() || undefined,
+          whatsappNumber: whatsappNumber.trim() || contactPhone.trim() || undefined,
+          contactEmail: contactEmail.trim() || undefined,
+          submitForReview,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "Failed to create listing");
+        return;
+      }
+      localStorage.removeItem("staysetu_owner_draft");
+      setStatusMsg(
+        submitForReview
+          ? "Listing submitted for moderation review!"
+          : "Saved as draft!"
+      );
+      setActiveTab("properties");
+      setStep(1);
+      await refreshProps();
+      router.refresh();
+    } catch {
+      setErrorMsg("Network error while creating property. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
-    localStorage.removeItem("staysetu_owner_draft");
-    setStatusMsg(
-      submitForReview
-        ? "Listing submitted for moderation review!"
-        : "Saved as draft!"
-    );
-    setActiveTab("properties");
-    setStep(1);
-    await refreshProps();
-    router.refresh();
   }
 
   async function saveExistingPhotos() {
@@ -245,6 +253,9 @@ export function OwnerPortalClient({
           : "Property updated."
       );
       await refreshProps();
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      setErrorMsg(errData.error || "Failed to update property.");
     }
   }
 
@@ -264,6 +275,9 @@ export function OwnerPortalClient({
         )
       );
       setStatusMsg("Verification request submitted to moderation team.");
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      setErrorMsg(errData.error || "Failed to submit verification request.");
     }
   }
 
@@ -281,6 +295,9 @@ export function OwnerPortalClient({
             : inq
         )
       );
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      setErrorMsg(errData.error || "Failed to update inquiry.");
     }
   }
 
@@ -483,6 +500,11 @@ export function OwnerPortalClient({
       {statusMsg && (
         <div className="rounded-lg border border-[#b6ded6] bg-[#eef7f5] p-3 text-xs font-semibold text-[#126859]">
           {statusMsg}
+        </div>
+      )}
+      {errorMsg && activeTab !== "create" && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">
+          {errorMsg}
         </div>
       )}
 
@@ -940,17 +962,19 @@ export function OwnerPortalClient({
                   <Button
                     type="button"
                     variant="secondary"
+                    disabled={submitting}
                     className="w-full sm:w-auto"
                     onClick={() => submitProperty(false)}
                   >
-                    Save as Draft
+                    {submitting ? "Saving..." : "Save as Draft"}
                   </Button>
                   <Button
                     type="button"
+                    disabled={submitting}
                     className="w-full sm:w-auto"
                     onClick={() => submitProperty(true)}
                   >
-                    Submit for Moderation Review
+                    {submitting ? "Submitting..." : "Submit for Moderation Review"}
                   </Button>
                 </div>
               </div>

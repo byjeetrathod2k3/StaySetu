@@ -246,8 +246,33 @@ export function PropertyListingForm({
               className="mt-1"
             />
           </div>
+          {errorMsg && (
+            <p className="text-xs font-medium text-[#AE432E]">{errorMsg}</p>
+          )}
           <div className="flex justify-end">
-            <Button type="button" onClick={() => setStep(2)}>
+            <Button
+              type="button"
+              onClick={() => {
+                if (title.trim().length < 5) {
+                  setErrorMsg("Property name must be at least 5 characters.");
+                  return;
+                }
+                if (!/^\d{6}$/.test(pinCode.trim())) {
+                  setErrorMsg("Please enter a valid 6-digit PIN code.");
+                  return;
+                }
+                if (addressLine.trim().length < 5) {
+                  setErrorMsg("Street address must be at least 5 characters.");
+                  return;
+                }
+                if (description.trim().length < 20) {
+                  setErrorMsg("Description must be at least 20 characters.");
+                  return;
+                }
+                setErrorMsg(null);
+                setStep(2);
+              }}
+            >
               Next: Rent, Photos &amp; Amenities →
             </Button>
           </div>

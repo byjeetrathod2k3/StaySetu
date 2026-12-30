@@ -30,8 +30,17 @@ export default function LoginPage() {
         return;
       }
       const role = data.user?.role;
+      const nextParam =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("next")
+          : null;
+      const safeNext =
+        nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
+          ? nextParam
+          : null;
       const target =
-        role === "admin" ? "/admin" : role === "owner" ? "/owner" : "/dashboard";
+        safeNext ||
+        (role === "admin" ? "/admin" : role === "owner" ? "/owner" : "/dashboard");
       router.push(target);
       router.refresh();
     } catch {

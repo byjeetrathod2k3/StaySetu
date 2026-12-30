@@ -648,7 +648,7 @@ export async function POST(req: NextRequest) {
       description: d.description,
       propertyType: d.propertyType,
       genderPolicy: d.genderPolicy,
-      listingBy: "admin",
+      listingBy: "operator",
       addressLine: d.addressLine,
       pinCode: d.pinCode,
       lat: loc.lat + (Math.random() - 0.5) * 0.004,
@@ -745,6 +745,10 @@ export async function POST(req: NextRequest) {
     );
   } catch (error) {
     console.error("Admin create property error:", error);
-    return NextResponse.json({ error: "Failed to create property" }, { status: 500 });
+    const detail = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json(
+      { error: `Failed to create property: ${detail}` },
+      { status: 500 }
+    );
   }
 }

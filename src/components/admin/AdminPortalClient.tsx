@@ -241,6 +241,9 @@ export function AdminPortalClient({
         )
       );
       setMsg(`Updated property ${propertyId} → ${status}`);
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      setMsg(`Error: ${errData.error || "Failed to moderate property."}`);
     }
   }
 
@@ -275,6 +278,9 @@ export function AdminPortalClient({
         );
         setMsg(`Saved changes to "${editingProp.title}" and synced live site.`);
         setEditingProp(null);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setMsg(`Error: ${errData.error || "Failed to save property changes."}`);
       }
     } finally {
       setSavingProp(false);
@@ -338,6 +344,9 @@ export function AdminPortalClient({
     if (res.ok) {
       setProperties((prev) => prev.filter((p) => p.id !== prop.id));
       setMsg(`Deleted "${prop.title}" from StaySetu.`);
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      setMsg(`Error: ${errData.error || "Failed to delete property."}`);
     }
   }
 
@@ -357,6 +366,9 @@ export function AdminPortalClient({
           )
         );
         setMsg(`Suspended account ${u.email}`);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setMsg(`Error: ${errData.error || "Failed to suspend account."}`);
       }
     } else {
       const res = await fetch("/api/admin/moderation", {
@@ -375,6 +387,9 @@ export function AdminPortalClient({
           )
         );
         setMsg(`Restored account ${u.email}`);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setMsg(`Error: ${errData.error || "Failed to restore account."}`);
       }
     }
   }
@@ -394,6 +409,9 @@ export function AdminPortalClient({
       setReports((prev) =>
         prev.map((r) => (r.id === reportId ? { ...r, status } : r))
       );
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      setMsg(`Error: ${errData.error || "Failed to update report."}`);
     }
   }
 
@@ -410,6 +428,9 @@ export function AdminPortalClient({
     if (res.ok) {
       setGlobalAds(enabled);
       setMsg(`Global AdSense ${enabled ? "ENABLED" : "DISABLED"}`);
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      setMsg(`Error: ${errData.error || "Failed to update AdSense settings."}`);
     }
   }
 
@@ -427,6 +448,9 @@ export function AdminPortalClient({
       setPlacements((prev) =>
         prev.map((p) => (p.id === slotId ? { ...p, isEnabled } : p))
       );
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      setMsg(`Error: ${errData.error || "Failed to toggle ad slot."}`);
     }
   }
 

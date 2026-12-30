@@ -2,7 +2,7 @@ import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { checkRateLimit, getCurrentUser } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -41,8 +41,16 @@ function detectImageExtension(buf: Buffer): "jpg" | "png" | "webp" | null {
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
-  if (!user || (user.role !== "owner" && user.role !== "admin")) {
-    return NextResponse.json({ error: "Owner access required" }, { status: 403 });
+  if (!user) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+
+  const rl = checkRateLimit(`upload:${user.id}`, 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many uploads. Please wait a minute." },
+      { status: 429 }
+    );
   }
 
   try {
@@ -118,6 +126,7 @@ export async function POST(req: NextRequest) {
     );
   } catch (err) {
     console.error("Photo upload error:", err);
-    return NextResponse.json({ error: "Upload failed" }, { status: 500 });
+    const detail = err instanceof Error ? err.message : "Unknown error";
+    return NextResponse.json({ error: `Upload failed: ${detail}` }, { status: 500 });
   }
 }

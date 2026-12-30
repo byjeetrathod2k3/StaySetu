@@ -8,11 +8,13 @@ import { Input } from "@/components/ui/input";
 export default function RecoverAccountPage() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     try {
       const res = await fetch("/api/auth/recover", {
         method: "POST",
@@ -20,10 +22,16 @@ export default function RecoverAccountPage() {
         body: JSON.stringify({ email }),
       });
       const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Unable to process recovery request.");
+        return;
+      }
       setMessage(
         data.message ||
           "If an account exists for that email, recovery instructions have been queued."
       );
+    } catch {
+      setError("Network error. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -50,6 +58,9 @@ export default function RecoverAccountPage() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
             />
+            {error && (
+              <p className="text-xs font-medium text-red-600">{error}</p>
+            )}
             <Button type="submit" disabled={loading} className="w-full">
               {loading ? "Sending..." : "Request Recovery"}
             </Button>

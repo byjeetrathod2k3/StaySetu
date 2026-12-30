@@ -83,11 +83,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, id: existing[0].id });
     }
 
+    const [firstCity] = await db.select({ id: schema.cities.id }).from(schema.cities).limit(1);
+    const cityId = firstCity?.id || "city_ahmedabad";
+    if (!firstCity) {
+      await db
+        .insert(schema.cities)
+        .values({
+          id: "city_ahmedabad",
+          slug: "ahmedabad",
+          name: "Ahmedabad",
+          state: "Gujarat",
+          lat: 23.0225,
+          lng: 72.5714,
+          isActive: true,
+        })
+        .onConflictDoNothing();
+    }
+
     const id = newId("rm");
     await db.insert(schema.roommateProfiles).values({
       id,
       userId: user.id,
-      cityId: "city_ahmedabad",
+      cityId,
       ...payload,
     });
 
