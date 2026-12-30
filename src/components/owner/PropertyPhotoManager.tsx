@@ -109,13 +109,9 @@ export function PropertyPhotoManager({
           );
         }
 
-        // Fast-path: JPEG/PNG/WebP <= 4 MB upload directly for fast server-side sharp() optimization.
-        // HEIC/HEIF or files > 4 MB convert/pre-shrink once on client to avoid double-uploads or 413 errors.
-        if (
-          detected !== "heic" &&
-          rawFile.size > 0 &&
-          rawFile.size <= MAX_DIRECT_SERVER_BYTES
-        ) {
+        // Fast-path: ANY valid photo <= 4 MB (including HEIC/HEIF) uploads directly
+        // so backend heic-convert + sharp() handles conversion & optimization fast.
+        if (rawFile.size > 0 && rawFile.size <= MAX_DIRECT_SERVER_BYTES) {
           fileToUpload = rawFile;
           updateQueueItem(jobId, {
             processedFile: rawFile,

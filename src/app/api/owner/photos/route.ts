@@ -60,29 +60,50 @@ async function optimizeImageOnServer(
   buffer: Buffer,
   detected: ServerFormat
 ): Promise<{ outputBuffer: Buffer; ext: "jpg" | "png" | "webp" }> {
+  let workingBuffer: Buffer = buffer;
+  let workingFormat: "jpg" | "png" | "webp" = detected === "heic" ? "jpg" : detected;
+
+  if (detected === "heic") {
+    try {
+      const heicConvert = (await import("heic-convert")).default;
+      const converted = await heicConvert({
+        buffer,
+        format: "JPEG",
+        quality: 0.9,
+      });
+      workingBuffer = Buffer.isBuffer(converted)
+        ? converted
+        : Buffer.from(
+            converted instanceof ArrayBuffer
+              ? new Uint8Array(converted)
+              : converted
+          );
+      workingFormat = "jpg";
+    } catch (err) {
+      throw new Error(
+        err instanceof Error
+          ? `HEIC conversion failed on server: ${err.message}`
+          : "HEIC conversion failed on server."
+      );
+    }
+  }
+
   try {
     const sharpMod = await import("sharp");
     const sharp = sharpMod.default;
     // .rotate() applies EXIF orientation without cropping, stretching, or resizing
     // effort: 2 keeps server compression fast (~2-3x faster than effort: 4)
-    const webpBuf = await sharp(buffer)
+    const webpBuf = await sharp(workingBuffer)
       .rotate()
       .webp({ quality: 80, effort: 2 })
       .toBuffer();
 
-    if (detected === "heic" || webpBuf.length < buffer.length) {
+    if (detected === "heic" || webpBuf.length < workingBuffer.length) {
       return { outputBuffer: webpBuf, ext: "webp" };
     }
-    return { outputBuffer: buffer, ext: detected };
-  } catch (err) {
-    if (detected === "heic") {
-      throw new Error(
-        err instanceof Error
-          ? `HEIC conversion unavailable on server: ${err.message}`
-          : "HEIC conversion unavailable on server."
-      );
-    }
-    return { outputBuffer: buffer, ext: detected };
+    return { outputBuffer: workingBuffer, ext: workingFormat };
+  } catch {
+    return { outputBuffer: workingBuffer, ext: workingFormat };
   }
 }
 

@@ -187,22 +187,34 @@ export async function processImageForUpload(
   if (format === "heic") {
     // Try native hardware decode first (instant on iOS/macOS Safari, zero WASM download)
     let nativeDecoded = false;
-    try {
-      const probe = await decodeToBitmap(file);
-      probe.cleanup();
-      nativeDecoded = true;
-    } catch {
-      nativeDecoded = false;
+    if (typeof createImageBitmap === "function") {
+      try {
+        const bitmap = await createImageBitmap(file, {
+          imageOrientation: "from-image",
+        });
+        bitmap.close();
+        nativeDecoded = true;
+      } catch {
+        nativeDecoded = false;
+      }
     }
 
     if (!nativeDecoded) {
       try {
         const heic2any = (await import("heic2any")).default;
-        const converted = await heic2any({
-          blob: file,
-          toType: "image/jpeg",
-          quality: 0.88,
-        });
+        const converted = await Promise.race([
+          heic2any({
+            blob: file,
+            toType: "image/jpeg",
+            quality: 0.85,
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(
+              () => reject(new Error("HEIC conversion timed out after 15s.")),
+              15_000
+            )
+          ),
+        ]);
         workingBlob = Array.isArray(converted) ? converted[0] : converted;
         wasConverted = true;
       } catch (err) {
