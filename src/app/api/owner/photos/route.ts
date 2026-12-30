@@ -98,6 +98,7 @@ export async function POST(req: NextRequest) {
         .from(SUPABASE_BUCKET)
         .upload(objectPath, buffer, {
           contentType: MIME_BY_EXT[ext],
+          cacheControl: "31536000",
           upsert: false,
         });
       if (uploadErr) {
