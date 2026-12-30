@@ -40,6 +40,7 @@ export function OwnerPortalClient({
   initialClaimedPropertyId = null,
   initialProperties,
   initialInquiries,
+  cities = [],
   localities,
   amenities,
 }: {
@@ -47,7 +48,8 @@ export function OwnerPortalClient({
   initialClaimedPropertyId?: string | null;
   initialProperties: OwnerProperty[];
   initialInquiries: OwnerInquiry[];
-  localities: { id: string; name: string }[];
+  cities?: { id: string; name: string; state: string }[];
+  localities: { id: string; name: string; cityId?: string }[];
   amenities: { id: string; name: string }[];
 }) {
   const router = useRouter();
@@ -69,14 +71,26 @@ export function OwnerPortalClient({
   const [title, setTitle] = useState("");
   const [propertyType, setPropertyType] = useState("pg");
   const [genderPolicy, setGenderPolicy] = useState("boys");
+  const [cityId, setCityId] = useState(cities[0]?.id || "");
+  const filteredLocalities = cityId
+    ? localities.filter((l) => !l.cityId || l.cityId === cityId)
+    : localities;
   const [localityId, setLocalityId] = useState(localities[0]?.id || "");
   const [addressLine, setAddressLine] = useState("");
   const [pinCode, setPinCode] = useState("380009");
   const [description, setDescription] = useState("");
   const [minRent, setMinRent] = useState(7500);
+  const [maxRent, setMaxRent] = useState(12000);
   const [securityDeposit, setSecurityDeposit] = useState(7500);
   const [totalBeds, setTotalBeds] = useState(10);
   const [availableBeds, setAvailableBeds] = useState(3);
+  const [furnishedStatus, setFurnishedStatus] = useState("fully_furnished");
+  const [electricityCharges, setElectricityCharges] = useState("Extra as per meter");
+  const [curfewTime, setCurfewTime] = useState("No curfew");
+  const [roomName, setRoomName] = useState("Standard Sharing");
+  const [sharingCapacity, setSharingCapacity] = useState(2);
+  const [isAc, setIsAc] = useState(false);
+  const [attachedBathroom, setAttachedBathroom] = useState(false);
   const [foodIncluded, setFoodIncluded] = useState(true);
   const [foodType, setFoodType] = useState("veg_only");
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
@@ -96,8 +110,10 @@ export function OwnerPortalClient({
     };
   });
   const [savingPhotos, setSavingPhotos] = useState(false);
-  const [contactConsent, setContactConsent] = useState(false);
+  const [contactConsent, setContactConsent] = useState(true);
   const [contactPhone, setContactPhone] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -148,8 +164,15 @@ export function OwnerPortalClient({
         addressLine,
         pinCode,
         minRent: Number(minRent),
-        maxRent: Number(minRent),
+        maxRent: Math.max(Number(minRent), Number(maxRent)),
         securityDeposit: Number(securityDeposit),
+        electricityCharges,
+        furnishedStatus,
+        curfewTime,
+        roomName,
+        sharingCapacity: Number(sharingCapacity),
+        isAc,
+        attachedBathroom,
         totalBeds: Number(totalBeds),
         availableBeds: Number(availableBeds),
         foodIncluded,
@@ -157,7 +180,9 @@ export function OwnerPortalClient({
         amenityIds: selectedAmenities,
         images,
         contactConsent,
-        contactPhone: contactConsent ? contactPhone : undefined,
+        contactPhone: contactPhone.trim() || undefined,
+        whatsappNumber: whatsappNumber.trim() || contactPhone.trim() || undefined,
+        contactEmail: contactEmail.trim() || undefined,
         submitForReview,
       }),
     });
@@ -528,6 +553,29 @@ export function OwnerPortalClient({
                   <option value="unisex">Unisex</option>
                 </Select>
               </div>
+              {cities.length > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold">City</label>
+                  <Select
+                    value={cityId}
+                    onChange={(e) => {
+                      const nextCity = e.target.value;
+                      setCityId(nextCity);
+                      const nextLoc = localities.find(
+                        (l) => !l.cityId || l.cityId === nextCity
+                      );
+                      if (nextLoc) setLocalityId(nextLoc.id);
+                    }}
+                    className="mt-1"
+                  >
+                    {cities.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}, {c.state}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-semibold">Locality</label>
                 <Select
@@ -535,7 +583,7 @@ export function OwnerPortalClient({
                   onChange={(e) => setLocalityId(e.target.value)}
                   className="mt-1"
                 >
-                  {localities.map((l) => (
+                  {filteredLocalities.map((l) => (
                     <option key={l.id} value={l.id}>
                       {l.name}
                     </option>
@@ -579,13 +627,22 @@ export function OwnerPortalClient({
 
           {step === 2 && (
             <div className="mt-4 space-y-4">
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
                 <div>
-                  <label className="block text-xs font-semibold">Monthly Rent (₹)</label>
+                  <label className="block text-xs font-semibold">Min Rent (₹)</label>
                   <Input
                     type="number"
                     value={minRent}
                     onChange={(e) => setMinRent(Number(e.target.value))}
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold">Max Rent (₹)</label>
+                  <Input
+                    type="number"
+                    value={maxRent}
+                    onChange={(e) => setMaxRent(Number(e.target.value))}
                     className="mt-1"
                   />
                 </div>
@@ -616,6 +673,84 @@ export function OwnerPortalClient({
                     className="mt-1"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="block text-xs font-semibold">Furnishing</label>
+                  <Select
+                    value={furnishedStatus}
+                    onChange={(e) => setFurnishedStatus(e.target.value)}
+                    className="mt-1"
+                  >
+                    <option value="fully_furnished">Fully Furnished</option>
+                    <option value="semi_furnished">Semi Furnished</option>
+                    <option value="unfurnished">Unfurnished</option>
+                  </Select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold">Electricity Charges</label>
+                  <Input
+                    value={electricityCharges}
+                    onChange={(e) => setElectricityCharges(e.target.value)}
+                    placeholder="Extra as per meter"
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold">Gate / Curfew Time</label>
+                  <Input
+                    value={curfewTime}
+                    onChange={(e) => setCurfewTime(e.target.value)}
+                    placeholder="No curfew"
+                    className="mt-1"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 items-end">
+                <div>
+                  <label className="block text-xs font-semibold">Room Label</label>
+                  <Input
+                    value={roomName}
+                    onChange={(e) => setRoomName(e.target.value)}
+                    placeholder="Standard Sharing"
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold">Sharing (Beds/Room)</label>
+                  <Select
+                    value={String(sharingCapacity)}
+                    onChange={(e) => setSharingCapacity(Number(e.target.value))}
+                    className="mt-1"
+                  >
+                    <option value="1">1 Sharing (Single)</option>
+                    <option value="2">2 Sharing (Double)</option>
+                    <option value="3">3 Sharing (Triple)</option>
+                    <option value="4">4 Sharing</option>
+                    <option value="5">5 Sharing</option>
+                    <option value="6">6 Sharing</option>
+                  </Select>
+                </div>
+                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer pb-2">
+                  <input
+                    type="checkbox"
+                    checked={isAc}
+                    onChange={(e) => setIsAc(e.target.checked)}
+                    className="h-4 w-4 accent-[#40243B]"
+                  />
+                  AC Room
+                </label>
+                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer pb-2">
+                  <input
+                    type="checkbox"
+                    checked={attachedBathroom}
+                    onChange={(e) => setAttachedBathroom(e.target.checked)}
+                    className="h-4 w-4 accent-[#40243B]"
+                  />
+                  Attached Bathroom
+                </label>
               </div>
 
               <div className="flex flex-wrap items-center gap-4">
@@ -684,14 +819,61 @@ export function OwnerPortalClient({
               <div className="rounded-lg bg-[#FFFAF1] border border-[#E7E0D7] p-4 space-y-1 text-sm">
                 <div className="font-bold text-[#40243B]">{title || "Untitled Property"}</div>
                 <div className="text-xs text-[#6A5864]">
-                  {propertyType.toUpperCase()} · {genderPolicy} · {formatINR(minRent)}/mo ·{" "}
+                  {propertyType.toUpperCase()} · {genderPolicy} · {formatINR(minRent)}–{formatINR(Math.max(minRent, maxRent))}/mo ·{" "}
                   {availableBeds}/{totalBeds} beds open
                 </div>
-                <div className="text-xs text-[#6A5864]">{addressLine} ({pinCode})</div>
+                <div className="text-xs text-[#6A5864]">
+                  {addressLine}
+                  {cities.find((c) => c.id === cityId)
+                    ? `, ${cities.find((c) => c.id === cityId)?.name}`
+                    : ""}{" "}
+                  ({pinCode})
+                </div>
               </div>
 
               <div className="rounded-lg border border-[#E7E0D7] p-4 space-y-3">
-                <label className="flex items-start gap-2 text-xs font-medium text-[#162B2B] cursor-pointer">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#40243B]">
+                  Owner Contact Details
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="block text-xs font-semibold">
+                      Contact Phone *
+                    </label>
+                    <Input
+                      type="tel"
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                      placeholder="+91 98250 XXXXX"
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold">
+                      WhatsApp Number
+                    </label>
+                    <Input
+                      type="tel"
+                      value={whatsappNumber}
+                      onChange={(e) => setWhatsappNumber(e.target.value)}
+                      placeholder="Same as phone if blank"
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold">
+                      Contact Email (Optional)
+                    </label>
+                    <Input
+                      type="email"
+                      value={contactEmail}
+                      onChange={(e) => setContactEmail(e.target.value)}
+                      placeholder="owner@example.com"
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+                <label className="flex items-start gap-2 text-xs font-medium text-[#162B2B] cursor-pointer pt-1">
                   <input
                     type="checkbox"
                     checked={contactConsent}
@@ -699,17 +881,11 @@ export function OwnerPortalClient({
                     className="mt-0.5 h-4 w-4 accent-[#126859]"
                   />
                   <span>
-                    I explicitly authorize StaySetu to display my phone number on this
-                    public listing for direct Call/WhatsApp inquiries.
+                    I authorize StaySetu to display my phone &amp; WhatsApp number on
+                    the public listing for direct Call/WhatsApp inquiries. (If
+                    unchecked, your number stays private for admin verification only.)
                   </span>
                 </label>
-                {contactConsent && (
-                  <Input
-                    value={contactPhone}
-                    onChange={(e) => setContactPhone(e.target.value)}
-                    placeholder="+91 98250 XXXXX"
-                  />
-                )}
               </div>
 
               {errorMsg && <p className="text-xs font-medium text-[#AE432E]">{errorMsg}</p>}

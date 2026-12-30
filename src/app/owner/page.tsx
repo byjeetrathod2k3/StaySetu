@@ -32,7 +32,7 @@ export default async function OwnerPortalPage({
   const initialClaimedPropertyId = sp.claimed || null;
 
   const db = await getDb();
-  const [myProps, myInquiries, localities, amenities] = await Promise.all([
+  const [myProps, myInquiries, cities, localities, amenities] = await Promise.all([
     db
       .select()
       .from(schema.properties)
@@ -43,6 +43,7 @@ export default async function OwnerPortalPage({
       .from(schema.inquiries)
       .where(eq(schema.inquiries.recipientId, user.id))
       .orderBy(desc(schema.inquiries.createdAt)),
+    db.select().from(schema.cities),
     getAllLocalities(),
     getAllAmenities(),
   ]);
@@ -80,7 +81,8 @@ export default async function OwnerPortalPage({
         status: i.status,
         ownerReply: i.ownerReply,
       }))}
-      localities={localities.map((l) => ({ id: l.id, name: l.name }))}
+      cities={cities.map((c) => ({ id: c.id, name: c.name, state: c.state }))}
+      localities={localities.map((l) => ({ id: l.id, name: l.name, cityId: l.cityId }))}
       amenities={amenities.map((a) => ({ id: a.id, name: a.name }))}
     />
   );
