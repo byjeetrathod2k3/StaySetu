@@ -8,7 +8,6 @@ export type DetectedImageFormat = "jpeg" | "png" | "webp" | "heic" | "unknown";
 export const MAX_INPUT_BYTES = 25 * 1024 * 1024; // 25 MB raw input guard
 export const MAX_DIRECT_SERVER_BYTES = 4 * 1024 * 1024; // 4 MB safe under Vercel's 4.5 MB limit
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB server limit
-const TARGET_COMPRESSED_BYTES = 1.5 * 1024 * 1024; // 1.5 MB sweet spot
 const MAX_CANVAS_DIMENSION = 4096; // Browser 2D canvas safety ceiling
 
 const HEIC_BRANDS = new Set([
@@ -186,20 +185,27 @@ export async function processImageForUpload(
   let wasConverted = false;
 
   if (format === "heic") {
+    // Try native hardware decode first (instant on iOS/macOS Safari, zero WASM download)
+    let nativeDecoded = false;
     try {
-      const heic2any = (await import("heic2any")).default;
-      const converted = await heic2any({
-        blob: file,
-        toType: "image/jpeg",
-        quality: 0.92,
-      });
-      workingBlob = Array.isArray(converted) ? converted[0] : converted;
-      wasConverted = true;
-    } catch (err) {
-      // Safari may natively decode HEIC via createImageBitmap; try decoding directly before failing
+      const probe = await decodeToBitmap(file);
+      probe.cleanup();
+      nativeDecoded = true;
+    } catch {
+      nativeDecoded = false;
+    }
+
+    if (!nativeDecoded) {
       try {
-        await decodeToBitmap(file).then((d) => d.cleanup());
-      } catch {
+        const heic2any = (await import("heic2any")).default;
+        const converted = await heic2any({
+          blob: file,
+          toType: "image/jpeg",
+          quality: 0.88,
+        });
+        workingBlob = Array.isArray(converted) ? converted[0] : converted;
+        wasConverted = true;
+      } catch (err) {
         const msg =
           err instanceof Error && err.message
             ? err.message
@@ -241,24 +247,22 @@ export async function processImageForUpload(
     decoded.cleanup();
   }
 
-  // Prefer WebP (supports both lossy & alpha transparency); fallback to JPEG if browser lacks WebP encode
+  // Single fast pass at 0.82 (server sharp() handles final WebP optimization)
   let targetMime = "image/webp";
   let targetExt = "webp";
-  let bestBlob = await canvasToBlob(canvas, targetMime, 0.86);
+  let bestBlob = await canvasToBlob(canvas, targetMime, 0.82);
 
   if (!bestBlob || bestBlob.type !== "image/webp") {
     targetMime = format === "png" ? "image/png" : "image/jpeg";
     targetExt = format === "png" ? "png" : "jpg";
-    bestBlob = await canvasToBlob(canvas, targetMime, 0.86);
+    bestBlob = await canvasToBlob(canvas, targetMime, 0.82);
   }
 
-  if (bestBlob && bestBlob.size > TARGET_COMPRESSED_BYTES && targetMime !== "image/png") {
-    for (const q of [0.78, 0.7, 0.62]) {
-      const candidate = await canvasToBlob(canvas, targetMime, q);
-      if (candidate) {
-        bestBlob = candidate;
-        if (candidate.size <= TARGET_COMPRESSED_BYTES) break;
-      }
+  // Only do one additional pass if still above the 4 MB serverless upload limit
+  if (bestBlob && bestBlob.size > MAX_DIRECT_SERVER_BYTES && targetMime !== "image/png") {
+    const candidate = await canvasToBlob(canvas, targetMime, 0.68);
+    if (candidate) {
+      bestBlob = candidate;
     }
   }
 

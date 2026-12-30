@@ -64,9 +64,10 @@ async function optimizeImageOnServer(
     const sharpMod = await import("sharp");
     const sharp = sharpMod.default;
     // .rotate() applies EXIF orientation without cropping, stretching, or resizing
+    // effort: 2 keeps server compression fast (~2-3x faster than effort: 4)
     const webpBuf = await sharp(buffer)
       .rotate()
-      .webp({ quality: 82, effort: 4 })
+      .webp({ quality: 80, effort: 2 })
       .toBuffer();
 
     if (detected === "heic" || webpBuf.length < buffer.length) {

@@ -109,8 +109,13 @@ export function PropertyPhotoManager({
           );
         }
 
-        // Fast-path: if <= 4 MB, upload directly and let backend sharp() optimize & convert HEIC
-        if (rawFile.size > 0 && rawFile.size <= MAX_DIRECT_SERVER_BYTES) {
+        // Fast-path: JPEG/PNG/WebP <= 4 MB upload directly for fast server-side sharp() optimization.
+        // HEIC/HEIF or files > 4 MB convert/pre-shrink once on client to avoid double-uploads or 413 errors.
+        if (
+          detected !== "heic" &&
+          rawFile.size > 0 &&
+          rawFile.size <= MAX_DIRECT_SERVER_BYTES
+        ) {
           fileToUpload = rawFile;
           updateQueueItem(jobId, {
             processedFile: rawFile,
@@ -246,8 +251,8 @@ export function PropertyPhotoManager({
 
     setQueue((prev) => [...newJobs, ...prev]);
 
-    // Controlled concurrency of 2 prevents UI freeze & mobile memory spikes
-    await runWithConcurrency(newJobs, 2, async (job) => {
+    // Controlled concurrency of 3 keeps batch uploads fast without freezing UI
+    await runWithConcurrency(newJobs, 3, async (job) => {
       await processAndUploadJob(job.id, job.rawFile);
     });
   }
