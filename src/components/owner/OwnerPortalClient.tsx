@@ -195,6 +195,9 @@ export function OwnerPortalClient({
         setPhotoModalProp(null);
         await refreshProps();
         router.refresh();
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setErrorMsg(errData.error || "Failed to save photos. Please try again.");
       }
     } finally {
       setSavingPhotos(false);

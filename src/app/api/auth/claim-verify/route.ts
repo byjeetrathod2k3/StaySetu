@@ -60,15 +60,6 @@ export async function GET(req: NextRequest) {
   }
 
   const tok = rows[0];
-  if (tok.status === "claimed") {
-    return NextResponse.json(
-      {
-        valid: false,
-        reason: "This PG link has already been claimed. Please log in to your owner account.",
-      },
-      { status: 410 }
-    );
-  }
   if (tok.status === "revoked" || tok.attempts >= MAX_ATTEMPTS) {
     return NextResponse.json(
       {
@@ -166,12 +157,6 @@ export async function POST(req: NextRequest) {
     }
 
     const tok = rows[0];
-    if (tok.status === "claimed") {
-      return NextResponse.json(
-        { error: "This link has already been used to claim the PG." },
-        { status: 410 }
-      );
-    }
     if (tok.status === "revoked" || tok.attempts >= MAX_ATTEMPTS) {
       return NextResponse.json(
         { error: "This link has been locked due to too many failed attempts." },

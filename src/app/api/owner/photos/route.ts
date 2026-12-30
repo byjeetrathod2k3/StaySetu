@@ -3,8 +3,16 @@ import path from "path";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+const SUPABASE_BUCKET = "property-photos";
+
+const MIME_BY_EXT: Record<"jpg" | "png" | "webp", string> = {
+  jpg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+};
 
 function detectImageExtension(buf: Buffer): "jpg" | "png" | "webp" | null {
   if (buf.length < 12) return null;
@@ -59,10 +67,48 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const filename = `${crypto.randomUUID()}.${ext}`;
+    const sb = getSupabaseAdmin();
+    if (sb) {
+      const { data: bucketData } = await sb.storage.getBucket(SUPABASE_BUCKET);
+      if (!bucketData) {
+        const { error: bucketErr } = await sb.storage.createBucket(
+          SUPABASE_BUCKET,
+          {
+            public: true,
+            fileSizeLimit: MAX_BYTES,
+            allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+          }
+        );
+        if (bucketErr && !bucketErr.message.toLowerCase().includes("already")) {
+          throw bucketErr;
+        }
+      }
+
+      const objectPath = `properties/${filename}`;
+      const { error: uploadErr } = await sb.storage
+        .from(SUPABASE_BUCKET)
+        .upload(objectPath, buffer, {
+          contentType: MIME_BY_EXT[ext],
+          upsert: false,
+        });
+      if (uploadErr) {
+        throw uploadErr;
+      }
+
+      const { data: pubData } = sb.storage
+        .from(SUPABASE_BUCKET)
+        .getPublicUrl(objectPath);
+
+      return NextResponse.json(
+        { ok: true, url: pubData.publicUrl },
+        { status: 201 }
+      );
+    }
+
     const uploadDir = path.join(process.cwd(), "public", "uploads", "properties");
     await fs.mkdir(uploadDir, { recursive: true });
 
-    const filename = `${crypto.randomUUID()}.${ext}`;
     const destPath = path.join(uploadDir, filename);
     await fs.writeFile(destPath, buffer);
 

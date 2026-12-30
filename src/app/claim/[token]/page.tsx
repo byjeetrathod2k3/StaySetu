@@ -1,7 +1,9 @@
 import React from "react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { getCurrentUser } from "@/lib/auth";
 import { ensureOwnerClaimTokensTable } from "@/lib/owner-claim-db";
 import { hashToken } from "@/lib/crypto";
 import { maskPhone } from "@/lib/phone";
@@ -66,13 +68,10 @@ export default async function ClaimPage({
 
   const tok = rows[0];
   if (tok.status === "claimed") {
-    return (
-      <ClaimPropertyClient
-        token={token}
-        valid={false}
-        reason="This PG has already been claimed. Please log in to your Owner Portal."
-      />
-    );
+    const currentUser = await getCurrentUser();
+    if (currentUser && currentUser.id === tok.claimedByUserId) {
+      redirect(`/owner?claimed=${encodeURIComponent(tok.propertyId)}&tab=photos`);
+    }
   }
   if (tok.status === "revoked" || tok.attempts >= 5) {
     return (
