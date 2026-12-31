@@ -82,6 +82,7 @@ interface AdminUser {
   id: string;
   email: string;
   name: string;
+  phone?: string | null;
   role: string;
   isActive: boolean;
   verificationStatus: string;
@@ -222,6 +223,13 @@ export function AdminPortalClient({
   const [editingProp, setEditingProp] = useState<AdminProperty | null>(null);
   const [editPropError, setEditPropError] = useState<string | null>(null);
   const [savingProp, setSavingProp] = useState(false);
+  const [attachNewOwner, setAttachNewOwner] = useState(false);
+  const [newOwnerForm, setNewOwnerForm] = useState({
+    name: "",
+    businessName: "",
+    phone: "",
+    email: "",
+  });
   const [addingProp, setAddingProp] = useState(false);
   const [creatingProp, setCreatingProp] = useState(false);
   const [createPropError, setCreatePropError] = useState<string | null>(null);
@@ -340,6 +348,25 @@ export function AdminPortalClient({
       return;
     }
 
+    if (attachNewOwner) {
+      if (newOwnerForm.name.trim().length < 2) {
+        setEditPropError("New owner name must be at least 2 characters.");
+        return;
+      }
+      const phoneDigits = newOwnerForm.phone.replace(/\D/g, "");
+      if (phoneDigits.length < 10) {
+        setEditPropError("New owner mobile number must be at least 10 digits.");
+        return;
+      }
+      if (
+        newOwnerForm.email.trim() &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newOwnerForm.email.trim())
+      ) {
+        setEditPropError("Please enter a valid new owner email address.");
+        return;
+      }
+    }
+
     setSavingProp(true);
     try {
       const res = await fetch("/api/admin/moderation", {
@@ -348,7 +375,15 @@ export function AdminPortalClient({
         body: JSON.stringify({
           action: "update_property",
           propertyId: editingProp.id,
-          ownerId: editingProp.ownerId,
+          ownerId: attachNewOwner ? undefined : editingProp.ownerId,
+          newOwner: attachNewOwner
+            ? {
+                name: newOwnerForm.name.trim(),
+                businessName: newOwnerForm.businessName.trim() || undefined,
+                phone: newOwnerForm.phone.trim(),
+                email: newOwnerForm.email.trim() || undefined,
+              }
+            : undefined,
           title: editingProp.title.trim(),
           description: editingProp.description.trim(),
           localityId: editingProp.localityId,
@@ -380,15 +415,49 @@ export function AdminPortalClient({
         }),
       });
       if (res.ok) {
+        const resData = await res.json().catch(() => ({}));
         const nextLocalityName =
           localities.find((l) => l.id === editingProp.localityId)?.name ||
           editingProp.localityName;
-        const updatedProp = { ...editingProp, localityName: nextLocalityName };
+        const resolvedOwner = resData.resolvedOwner as
+          | { id: string; name: string; email: string; phone: string | null; role: string }
+          | null
+          | undefined;
+        if (resolvedOwner) {
+          setUsers((prev) => {
+            const exists = prev.some((u) => u.id === resolvedOwner.id);
+            if (exists) {
+              return prev.map((u) =>
+                u.id === resolvedOwner.id ? { ...u, ...resolvedOwner } : u
+              );
+            }
+            return [
+              {
+                ...resolvedOwner,
+                isActive: true,
+                verificationStatus: "unverified",
+                suspendedReason: null,
+              },
+              ...prev,
+            ];
+          });
+        }
+        const updatedProp = {
+          ...editingProp,
+          localityName: nextLocalityName,
+          ownerId: resolvedOwner?.id || editingProp.ownerId,
+          contactPhone:
+            editingProp.contactPhone || resolvedOwner?.phone || editingProp.contactPhone,
+          whatsappNumber:
+            editingProp.whatsappNumber || resolvedOwner?.phone || editingProp.whatsappNumber,
+        };
         setProperties((prev) =>
           prev.map((p) => (p.id === updatedProp.id ? updatedProp : p))
         );
         setMsg(`Saved changes to "${updatedProp.title}" and synced live site.`);
         setEditingProp(null);
+        setAttachNewOwner(false);
+        setNewOwnerForm({ name: "", businessName: "", phone: "", email: "" });
       } else {
         const errData = await res.json().catch(() => ({}));
         setEditPropError(errData.error || "Failed to save property changes.");
@@ -730,6 +799,13 @@ export function AdminPortalClient({
               variant="outline"
               onClick={() => {
                 setEditPropError(null);
+                setAttachNewOwner(false);
+                setNewOwnerForm({
+                  name: "",
+                  businessName: "",
+                  phone: r.whatsappNumber || r.contactPhone || "",
+                  email: r.contactEmail || "",
+                });
                 setEditingProp(r);
               }}
             >
@@ -2226,48 +2302,140 @@ export function AdminPortalClient({
 
               {/* 6. Owner & Contact Details */}
               <div className="space-y-3 rounded-xl border border-[#E7E0D7] bg-[#FFFAF1]/60 p-4">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#40243B]">
-                  6. Owner &amp; Contact Details
-                </h3>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#40243B]">
-                      Assigned Owner Account
-                    </label>
-                    <Select
-                      value={editingProp.ownerId}
-                      onChange={(e) =>
-                        setEditingProp({
-                          ...editingProp,
-                          ownerId: e.target.value,
-                        })
-                      }
-                      className="mt-1"
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#40243B]">
+                    6. Owner &amp; Contact Details
+                  </h3>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setAttachNewOwner(false)}
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                        !attachNewOwner
+                          ? "border-[#40243B] bg-[#40243B] text-[#FFFAF1]"
+                          : "border-[#E7E0D7] bg-white text-[#6A5864]"
+                      }`}
                     >
-                      {users.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.name} ({u.role} · {u.email})
-                        </option>
-                      ))}
-                    </Select>
+                      Select Existing Owner
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAttachNewOwner(true)}
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                        attachNewOwner
+                          ? "border-[#40243B] bg-[#40243B] text-[#FFFAF1]"
+                          : "border-[#E7E0D7] bg-white text-[#6A5864]"
+                      }`}
+                    >
+                      + Attach / Create New Owner
+                    </button>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#40243B]">
-                      Contact Email
-                    </label>
-                    <Input
-                      type="email"
-                      placeholder="owner@example.com"
-                      value={editingProp.contactEmail || ""}
-                      onChange={(e) =>
-                        setEditingProp({
-                          ...editingProp,
-                          contactEmail: e.target.value,
-                        })
-                      }
-                      className="mt-1"
-                    />
+                </div>
+
+                {attachNewOwner ? (
+                  <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#b6ded6] bg-[#eef7f5]/60 p-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#40243B]">
+                        Owner Full Name *
+                      </label>
+                      <Input
+                        placeholder="e.g. Rameshbhai Patel"
+                        value={newOwnerForm.name}
+                        onChange={(e) =>
+                          setNewOwnerForm({ ...newOwnerForm, name: e.target.value })
+                        }
+                        className="mt-1 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#40243B]">
+                        Business / PG Group Name (optional)
+                      </label>
+                      <Input
+                        placeholder="e.g. KRR Hospitality"
+                        value={newOwnerForm.businessName}
+                        onChange={(e) =>
+                          setNewOwnerForm({ ...newOwnerForm, businessName: e.target.value })
+                        }
+                        className="mt-1 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#40243B]">
+                        Owner Mobile / WhatsApp (10 digits) *
+                      </label>
+                      <Input
+                        placeholder="9876543210"
+                        value={newOwnerForm.phone}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setNewOwnerForm({ ...newOwnerForm, phone: v });
+                          if (!editingProp.contactPhone) {
+                            setEditingProp({ ...editingProp, contactPhone: v, whatsappNumber: editingProp.whatsappNumber || v });
+                          }
+                        }}
+                        className="mt-1 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#40243B]">
+                        Owner Email (optional)
+                      </label>
+                      <Input
+                        type="email"
+                        placeholder="Auto-generated if blank"
+                        value={newOwnerForm.email}
+                        onChange={(e) =>
+                          setNewOwnerForm({ ...newOwnerForm, email: e.target.value })
+                        }
+                        className="mt-1 bg-white"
+                      />
+                    </div>
                   </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#40243B]">
+                        Assigned Owner Account
+                      </label>
+                      <Select
+                        value={editingProp.ownerId}
+                        onChange={(e) =>
+                          setEditingProp({
+                            ...editingProp,
+                            ownerId: e.target.value,
+                          })
+                        }
+                        className="mt-1"
+                      >
+                        {users.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.name} ({u.role}{u.phone ? ` · ${u.phone}` : ""} · {u.email})
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#40243B]">
+                        Contact Email
+                      </label>
+                      <Input
+                        type="email"
+                        placeholder="owner@example.com"
+                        value={editingProp.contactEmail || ""}
+                        onChange={(e) =>
+                          setEditingProp({
+                            ...editingProp,
+                            contactEmail: e.target.value,
+                          })
+                        }
+                        className="mt-1"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-semibold text-[#40243B]">
                       Contact Phone

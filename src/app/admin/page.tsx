@@ -57,7 +57,7 @@ export default async function AdminPage() {
       sb.from("property_amenities").select("property_id, amenity_id"),
       sb
         .from("users")
-        .select("id, email, name, role, is_active, verification_status, suspended_reason")
+        .select("id, email, name, phone, role, is_active, verification_status, suspended_reason")
         .order("created_at", { ascending: false })
         .limit(500),
       sb
@@ -163,6 +163,7 @@ export default async function AdminPage() {
             id: String(r.id),
             email: String(r.email),
             name: String(r.name),
+            phone: (r.phone as string | null) ?? null,
             role: String(r.role),
             isActive: Boolean(r.is_active),
             verificationStatus: String(r.verification_status ?? "unverified"),
@@ -270,6 +271,7 @@ export default async function AdminPage() {
         id: schema.users.id,
         email: schema.users.email,
         name: schema.users.name,
+        phone: schema.users.phone,
         role: schema.users.role,
         isActive: schema.users.isActive,
         verificationStatus: schema.users.verificationStatus,

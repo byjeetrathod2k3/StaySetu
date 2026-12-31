@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
-import { newId } from "@/lib/crypto";
+import { generateToken, hashPassword, newId } from "@/lib/crypto";
+import { normalizeIndianPhone } from "@/lib/phone";
 import { slugify } from "@/lib/utils";
 
 export async function GET() {
@@ -162,6 +163,7 @@ export async function PATCH(req: NextRequest) {
       const {
         propertyId,
         ownerId,
+        newOwner,
         title,
         description,
         localityId,
@@ -322,7 +324,132 @@ export async function PATCH(req: NextRequest) {
         }
         updates.contactEmail = trimmedEmail || null;
       }
-      if (typeof ownerId === "string" && ownerId.trim().length > 0 && ownerId !== existing[0].ownerId) {
+      let resolvedOwner: { id: string; name: string; email: string; phone: string | null; role: string } | null = null;
+      if (newOwner && typeof newOwner === "object") {
+        const ownerName = typeof newOwner.name === "string" ? newOwner.name.trim() : "";
+        const ownerPhone = normalizeIndianPhone(
+          typeof newOwner.phone === "string" ? newOwner.phone : ""
+        );
+        const ownerEmailRaw =
+          typeof newOwner.email === "string" ? newOwner.email.trim().toLowerCase() : "";
+        const businessName =
+          typeof newOwner.businessName === "string" ? newOwner.businessName.trim() : "";
+
+        if (ownerName.length < 2) {
+          return NextResponse.json(
+            { error: "New owner name must be at least 2 characters." },
+            { status: 400 }
+          );
+        }
+        if (!ownerPhone) {
+          return NextResponse.json(
+            { error: "New owner mobile number must be a valid 10-digit Indian number." },
+            { status: 400 }
+          );
+        }
+        if (ownerEmailRaw && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmailRaw)) {
+          return NextResponse.json(
+            { error: "Invalid new owner email format." },
+            { status: 400 }
+          );
+        }
+
+        const fallbackEmail = `owner.${ownerPhone}@phone.staysetu.local`;
+        const targetEmail = ownerEmailRaw || fallbackEmail;
+        const existingOwners = await db
+          .select({
+            id: schema.users.id,
+            email: schema.users.email,
+            name: schema.users.name,
+            phone: schema.users.phone,
+            role: schema.users.role,
+          })
+          .from(schema.users)
+          .where(
+            or(
+              eq(schema.users.phone, ownerPhone),
+              eq(schema.users.email, targetEmail),
+              eq(schema.users.email, fallbackEmail)
+            )
+          )
+          .limit(1);
+
+        const now = new Date();
+        if (existingOwners.length > 0) {
+          const eo = existingOwners[0];
+          const nextRole = eo.role === "seeker" ? "owner" : eo.role;
+          await db
+            .update(schema.users)
+            .set({
+              name: ownerName,
+              phone: eo.phone || ownerPhone,
+              role: nextRole,
+              updatedAt: now,
+            })
+            .where(eq(schema.users.id, eo.id));
+          await db
+            .insert(schema.userRoles)
+            .values({ userId: eo.id, role: "owner" })
+            .onConflictDoNothing();
+          resolvedOwner = {
+            id: eo.id,
+            name: ownerName,
+            email: eo.email,
+            phone: eo.phone || ownerPhone,
+            role: nextRole,
+          };
+        } else {
+          const newUserId = newId("usr");
+          await db.insert(schema.users).values({
+            id: newUserId,
+            email: targetEmail,
+            passwordHash: hashPassword(generateToken(24)),
+            name: ownerName,
+            phone: ownerPhone,
+            role: "owner",
+            isActive: true,
+            dpdpConsentAt: now,
+          });
+          await db
+            .insert(schema.userRoles)
+            .values({ userId: newUserId, role: "owner" })
+            .onConflictDoNothing();
+          resolvedOwner = {
+            id: newUserId,
+            name: ownerName,
+            email: targetEmail,
+            phone: ownerPhone,
+            role: "owner",
+          };
+        }
+
+        const existingProf = await db
+          .select({ id: schema.ownerProfiles.id })
+          .from(schema.ownerProfiles)
+          .where(eq(schema.ownerProfiles.userId, resolvedOwner.id))
+          .limit(1);
+        if (existingProf.length === 0) {
+          await db.insert(schema.ownerProfiles).values({
+            id: newId("own"),
+            userId: resolvedOwner.id,
+            ownerType: "individual",
+            businessName: businessName || null,
+            contactPhone: ownerPhone,
+            whatsappNumber: ownerPhone,
+            contactConsent: true,
+          });
+        } else if (businessName) {
+          await db
+            .update(schema.ownerProfiles)
+            .set({ businessName })
+            .where(eq(schema.ownerProfiles.userId, resolvedOwner.id));
+        }
+
+        updates.ownerId = resolvedOwner.id;
+        if (!updates.contactPhone) updates.contactPhone = ownerPhone;
+        if (!updates.whatsappNumber) updates.whatsappNumber = ownerPhone;
+        if (!updates.contactEmail && ownerEmailRaw) updates.contactEmail = ownerEmailRaw;
+      } else if (typeof ownerId === "string" && ownerId.trim().length > 0 && ownerId !== existing[0].ownerId) {
         const ownerCheck = await db
           .select({ id: schema.users.id })
           .from(schema.users)
@@ -389,7 +516,7 @@ export async function PATCH(req: NextRequest) {
       revalidatePath("/search");
       revalidatePath("/ahmedabad");
       revalidatePath(`/property/${existing[0].slug}`);
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, resolvedOwner });
     }
 
     if (body.action === "delete_property") {
