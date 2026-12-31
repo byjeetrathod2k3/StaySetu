@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
@@ -388,6 +389,17 @@ export async function PATCH(req: NextRequest) {
       details: JSON.stringify({ fields: Object.keys(updates) }),
     });
 
+    try {
+      revalidatePath("/");
+      revalidatePath("/search");
+      revalidatePath("/ahmedabad");
+      revalidatePath("/sitemap.xml");
+      revalidatePath("/sitemaps/properties.xml");
+      revalidatePath(`/property/${existing[0].slug}`);
+    } catch {
+      // ignore outside Next.js request context
+    }
+
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Update property error:", err);
@@ -414,7 +426,12 @@ export async function DELETE(req: NextRequest) {
 
     const db = await getDb();
     const existing = await db
-      .select({ id: schema.properties.id, ownerId: schema.properties.ownerId, title: schema.properties.title })
+      .select({
+        id: schema.properties.id,
+        ownerId: schema.properties.ownerId,
+        title: schema.properties.title,
+        slug: schema.properties.slug,
+      })
       .from(schema.properties)
       .where(eq(schema.properties.id, id))
       .limit(1);
@@ -436,6 +453,17 @@ export async function DELETE(req: NextRequest) {
       entityId: id,
       details: JSON.stringify({ title: existing[0].title }),
     });
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/search");
+      revalidatePath("/ahmedabad");
+      revalidatePath("/sitemap.xml");
+      revalidatePath("/sitemaps/properties.xml");
+      revalidatePath(`/property/${existing[0].slug}`);
+    } catch {
+      // ignore outside Next.js request context
+    }
 
     return NextResponse.json({ ok: true });
   } catch (err) {
