@@ -8,7 +8,9 @@ import {
   BarChart3,
   Building2,
   Calendar,
+  Check,
   Command,
+  Copy,
   ExternalLink,
   Eye,
   FileText,
@@ -184,6 +186,20 @@ export function AdminPortalClient({
     Record<string, { senderEmail: string; senderPhone: string | null }>
   >({});
   const [revealingId, setRevealingId] = useState<string | null>(null);
+  const [waLoadingId, setWaLoadingId] = useState<string | null>(null);
+  const [waModal, setWaModal] = useState<{
+    inquiryId: string;
+    pgTitle: string;
+    ownerName: string;
+    ownerPhoneMasked: string;
+    lang: "en" | "hinglish" | "gu" | "hi";
+    portalUrl: string;
+    message: string;
+    whatsappUrl: string | null;
+    whatsappWebUrl: string | null;
+    whatsappAppUrl: string | null;
+  } | null>(null);
+  const [waCopied, setWaCopied] = useState(false);
   const [globalAds, setGlobalAds] = useState(initialGlobalAds);
   const [publisherId, setPublisherId] = useState(initialPublisherId);
   const [msg, setMsg] = useState<string | null>(null);
@@ -1188,6 +1204,39 @@ export function AdminPortalClient({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={waLoadingId === iq.id}
+                                className="bg-[#25D366] text-white hover:bg-[#22bf5b]"
+                                onClick={async () => {
+                                  setWaLoadingId(iq.id);
+                                  try {
+                                    const res = await fetch("/api/admin/inquiries", {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({
+                                        action: "prepare_owner_whatsapp",
+                                        inquiryId: iq.id,
+                                        lang: "en",
+                                      }),
+                                    });
+                                    const d = await res.json();
+                                    if (res.ok) {
+                                      setWaModal(d);
+                                      setWaCopied(false);
+                                    } else {
+                                      setMsg(d.error || "Could not prepare WhatsApp message");
+                                    }
+                                  } finally {
+                                    setWaLoadingId(null);
+                                  }
+                                }}
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                                {waLoadingId === iq.id ? "Preparing..." : "WhatsApp Owner"}
+                              </Button>
+
                               {!pii && (
                                 <Button
                                   type="button"
@@ -1289,6 +1338,192 @@ export function AdminPortalClient({
                   </div>
                 );
               })()}
+
+              {waModal && (
+                <div
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+                  onClick={() => setWaModal(null)}
+                >
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="wa-inquiry-modal-title"
+                    className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#E7E0D7] bg-[#FFFAF1] p-4 shadow-2xl sm:p-6"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                          <MessageCircle className="h-3 w-3" />
+                          Forward Lead to Registered Owner
+                        </span>
+                        <h3
+                          id="wa-inquiry-modal-title"
+                          className="mt-2 text-lg font-bold text-[#40243B]"
+                        >
+                          {waModal.pgTitle}
+                        </h3>
+                        <p className="text-xs text-[#6A5864]">
+                          Owner: <strong className="text-[#40243B]">{waModal.ownerName}</strong> •{" "}
+                          <span className="font-mono font-semibold text-[#40243B]">
+                            {waModal.ownerPhoneMasked}
+                          </span>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Close WhatsApp modal"
+                        onClick={() => setWaModal(null)}
+                        className="rounded-lg p-1.5 text-[#6A5864] hover:bg-[#E7E0D7]/50 hover:text-[#40243B] cursor-pointer"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    {/* Language Switcher (English Main, Namaste Hinglish, Gujarati, Hindi) */}
+                    <div className="mt-4">
+                      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6A5864]">
+                        Message Language
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            { id: "en", label: "English (Main)" },
+                            { id: "hinglish", label: "Namaste Hinglish" },
+                            { id: "gu", label: "ગુજરાતી (Gujarati)" },
+                            { id: "hi", label: "हिन्दी (Hindi)" },
+                          ] as const
+                        ).map((l) => {
+                          const active = waModal.lang === l.id;
+                          return (
+                            <button
+                              key={l.id}
+                              type="button"
+                              disabled={waLoadingId === waModal.inquiryId}
+                              onClick={async () => {
+                                setWaLoadingId(waModal.inquiryId);
+                                try {
+                                  const res = await fetch("/api/admin/inquiries", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({
+                                      action: "prepare_owner_whatsapp",
+                                      inquiryId: waModal.inquiryId,
+                                      lang: l.id,
+                                    }),
+                                  });
+                                  const d = await res.json();
+                                  if (res.ok) {
+                                    setWaModal(d);
+                                    setWaCopied(false);
+                                  }
+                                } finally {
+                                  setWaLoadingId(null);
+                                }
+                              }}
+                              className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                                active
+                                  ? "border-[#40243B] bg-[#40243B] text-[#FFFAF1]"
+                                  : "border-[#E7E0D7] bg-white text-[#6A5864] hover:border-[#40243B] hover:text-[#40243B]"
+                              }`}
+                            >
+                              {l.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 rounded-xl border border-[#E7E0D7] bg-white p-3">
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6A5864]">
+                          WhatsApp Message Preview
+                        </span>
+                        <Link
+                          href="/owner?tab=inquiries"
+                          target="_blank"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#40243B] underline"
+                        >
+                          Owner Portal Link
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      </div>
+                      <Textarea
+                        readOnly
+                        rows={10}
+                        value={waModal.message}
+                        className="bg-[#FAF4E8] font-mono text-xs"
+                      />
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                        {(waModal.whatsappAppUrl || waModal.whatsappUrl) && (
+                          <a
+                            href={waModal.whatsappAppUrl || waModal.whatsappUrl || "#"}
+                            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#25D366] px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-[#22bf5b] md:hidden"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            <span>Open WhatsApp App</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                        {waModal.whatsappWebUrl && (
+                          <a
+                            href={waModal.whatsappWebUrl}
+                            target="staysetu_whatsapp_web"
+                            rel="noopener noreferrer"
+                            className="hidden h-9 items-center gap-1.5 rounded-lg bg-[#25D366] px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-[#22bf5b] md:inline-flex"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            <span>Open WhatsApp Web</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                        {waModal.whatsappUrl && (
+                          <a
+                            href={waModal.whatsappUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hidden h-9 items-center gap-1 rounded-lg border border-[#E7E0D7] bg-white px-2.5 text-xs font-medium text-[#6A5864] hover:bg-[#FAF4E8] hover:text-[#40243B] md:inline-flex"
+                          >
+                            <span>App</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-10 sm:h-9"
+                          onClick={async () => {
+                            await navigator.clipboard.writeText(waModal.message);
+                            setWaCopied(true);
+                            setTimeout(() => setWaCopied(false), 2000);
+                          }}
+                        >
+                          {waCopied ? (
+                            <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="mr-1.5 h-3.5 w-3.5" />
+                          )}
+                          {waCopied ? "Copied!" : "Copy Message"}
+                        </Button>
+                      </div>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="w-full sm:w-auto"
+                        onClick={() => setWaModal(null)}
+                      >
+                        Done
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

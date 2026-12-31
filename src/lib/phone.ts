@@ -76,3 +76,99 @@ export function buildWhatsAppAppUrl(params: {
   if (!e164) return null;
   return `whatsapp://send?phone=${e164}&text=${encodeURIComponent(params.message)}`;
 }
+
+export type InquiryWhatsAppLang = "en" | "hinglish" | "gu" | "hi";
+
+export function buildInquiryOwnerWhatsAppMessage(params: {
+  lang?: InquiryWhatsAppLang;
+  ownerName?: string | null;
+  pgTitle: string;
+  leadName: string;
+  leadPhone?: string | null;
+  leadEmail?: string | null;
+  moveInDate?: string | null;
+  leadMessage: string;
+  portalUrl: string;
+}): string {
+  const lang = params.lang || "en";
+  const owner = params.ownerName?.trim() || "Owner";
+
+  if (lang === "hinglish") {
+    const lines = [
+      `Namaste ${owner} ji! 🙏`,
+      `Aapki property *${params.pgTitle}* ke liye *StaySetu* par ek naya direct lead / inquiry aaya hai!`,
+      ``,
+      `*Lead Details:*`,
+      `• Naam: ${params.leadName}`,
+      params.leadPhone ? `• Phone: ${params.leadPhone}` : null,
+      params.leadEmail ? `• Email: ${params.leadEmail}` : null,
+      params.moveInDate ? `• Move-in Date: ${params.moveInDate}` : null,
+      `• Message: "${params.leadMessage}"`,
+      ``,
+      `Kripya inhe jaldi direct contact karein (Zero Brokerage) aur apne StaySetu Owner Portal mein status update karein:`,
+      params.portalUrl,
+      ``,
+      `Dhanyavaad, Team StaySetu`,
+    ];
+    return lines.filter((l): l is string => l !== null).join("\n");
+  }
+
+  if (lang === "gu") {
+    const lines = [
+      `નમસ્તે ${owner} જી! 🙏`,
+      `તમારી પ્રોપર્ટી *${params.pgTitle}* માટે *StaySetu* પર એક નવી ડાયરેક્ટ ઇન્ક્વાયરી આવી છે!`,
+      ``,
+      `*લીડ વિગતો:*`,
+      `• નામ: ${params.leadName}`,
+      params.leadPhone ? `• ફોન: ${params.leadPhone}` : null,
+      params.leadEmail ? `• ઈમેલ: ${params.leadEmail}` : null,
+      params.moveInDate ? `• મૂવ-ઇન તારીખ: ${params.moveInDate}` : null,
+      `• સંદેશ: "${params.leadMessage}"`,
+      ``,
+      `કૃપા કરીને તેમનો સીધો સંપર્ક કરો (Zero Brokerage) અથવા તમારા StaySetu Owner Portal માં અપડેટ જુઓ:`,
+      params.portalUrl,
+      ``,
+      `આભાર, ટીમ StaySetu`,
+    ];
+    return lines.filter((l): l is string => l !== null).join("\n");
+  }
+
+  if (lang === "hi") {
+    const lines = [
+      `नमस्ते ${owner} जी! 🙏`,
+      `आपकी प्रॉपर्टी *${params.pgTitle}* के लिए *StaySetu* पर एक नई डायरेक्ट इंक्वायरी आई है!`,
+      ``,
+      `*लीड विवरण:*`,
+      `• नाम: ${params.leadName}`,
+      params.leadPhone ? `• फ़ोन: ${params.leadPhone}` : null,
+      params.leadEmail ? `• ईमेल: ${params.leadEmail}` : null,
+      params.moveInDate ? `• मूव-इन तिथि: ${params.moveInDate}` : null,
+      `• संदेश: "${params.leadMessage}"`,
+      ``,
+      `कृपया उनसे सीधे संपर्क करें (Zero Brokerage) या अपने StaySetu Owner Portal में विवरण देखें:`,
+      params.portalUrl,
+      ``,
+      `धन्यवाद, टीम StaySetu`,
+    ];
+    return lines.filter((l): l is string => l !== null).join("\n");
+  }
+
+  // Default: English
+  const lines = [
+    `Hello ${owner},`,
+    `You have received a new verified stay inquiry on *StaySetu* for *${params.pgTitle}*!`,
+    ``,
+    `*Lead Details:*`,
+    `• Name: ${params.leadName}`,
+    params.leadPhone ? `• Phone: ${params.leadPhone}` : null,
+    params.leadEmail ? `• Email: ${params.leadEmail}` : null,
+    params.moveInDate ? `• Move-in Date: ${params.moveInDate}` : null,
+    `• Message: "${params.leadMessage}"`,
+    ``,
+    `Please contact them directly (Zero Brokerage) or manage this inquiry in your StaySetu Owner Portal:`,
+    params.portalUrl,
+    ``,
+    `Team StaySetu`,
+  ];
+  return lines.filter((l): l is string => l !== null).join("\n");
+}

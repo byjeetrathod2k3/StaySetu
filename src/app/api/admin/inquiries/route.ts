@@ -6,6 +6,15 @@ import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { newId } from "@/lib/crypto";
+import { BRAND_CONFIG } from "@/config/brand";
+import {
+  buildInquiryOwnerWhatsAppMessage,
+  buildWhatsAppAppUrl,
+  buildWhatsAppUrl,
+  buildWhatsAppWebUrl,
+  maskPhone as maskIndianPhone,
+  toWhatsAppE164,
+} from "@/lib/phone";
 import { maskEmail, maskPhone } from "@/lib/utils";
 
 const actionSchema = z.discriminatedUnion("action", [
@@ -18,6 +27,11 @@ const actionSchema = z.discriminatedUnion("action", [
     action: z.literal("update_status"),
     inquiryId: z.string().min(1),
     status: z.enum(["new", "replied", "visit_scheduled", "closed"]),
+  }),
+  z.object({
+    action: z.literal("prepare_owner_whatsapp"),
+    inquiryId: z.string().min(1),
+    lang: z.enum(["en", "hinglish", "gu", "hi"]).default("en"),
   }),
 ]);
 
@@ -177,6 +191,182 @@ export async function POST(req: NextRequest) {
         ok: true,
         senderEmail: rows[0].senderEmail,
         senderPhone: rows[0].senderPhone,
+      });
+    }
+
+    if (data.action === "prepare_owner_whatsapp") {
+      let inqRow: {
+        id: string;
+        propertyId: string | null;
+        senderName: string;
+        senderEmail: string;
+        senderPhone: string | null;
+        moveInDate: string | null;
+        message: string;
+      } | null = null;
+      let propRow: {
+        id: string;
+        title: string;
+        ownerId: string | null;
+        contactPhone: string | null;
+        whatsappNumber: string | null;
+      } | null = null;
+      let ownerRow: { name: string; phone: string | null } | null = null;
+
+      if (sb) {
+        const { data: iq, error: iqErr } = await sb
+          .from("inquiries")
+          .select("id, property_id, sender_name, sender_email, sender_phone, move_in_date, message")
+          .eq("id", data.inquiryId)
+          .single();
+        if (iqErr || !iq) {
+          return NextResponse.json({ error: "Inquiry not found" }, { status: 404 });
+        }
+        inqRow = {
+          id: String(iq.id),
+          propertyId: iq.property_id ? String(iq.property_id) : null,
+          senderName: String(iq.sender_name),
+          senderEmail: String(iq.sender_email ?? ""),
+          senderPhone: (iq.sender_phone as string | null) ?? null,
+          moveInDate: (iq.move_in_date as string | null) ?? null,
+          message: String(iq.message),
+        };
+        if (inqRow.propertyId) {
+          const { data: pr } = await sb
+            .from("properties")
+            .select("id, title, owner_id, contact_phone, whatsapp_number")
+            .eq("id", inqRow.propertyId)
+            .single();
+          if (pr) {
+            propRow = {
+              id: String(pr.id),
+              title: String(pr.title),
+              ownerId: pr.owner_id ? String(pr.owner_id) : null,
+              contactPhone: (pr.contact_phone as string | null) ?? null,
+              whatsappNumber: (pr.whatsapp_number as string | null) ?? null,
+            };
+          }
+        }
+        if (propRow?.ownerId) {
+          const { data: ow } = await sb
+            .from("users")
+            .select("name, phone")
+            .eq("id", propRow.ownerId)
+            .single();
+          if (ow) {
+            ownerRow = { name: String(ow.name), phone: (ow.phone as string | null) ?? null };
+          }
+        }
+      } else {
+        const db = await getDb();
+        const iqRows = await db
+          .select()
+          .from(schema.inquiries)
+          .where(eq(schema.inquiries.id, data.inquiryId))
+          .limit(1);
+        if (iqRows.length === 0) {
+          return NextResponse.json({ error: "Inquiry not found" }, { status: 404 });
+        }
+        const iq = iqRows[0];
+        inqRow = {
+          id: iq.id,
+          propertyId: iq.propertyId,
+          senderName: iq.senderName,
+          senderEmail: iq.senderEmail,
+          senderPhone: iq.senderPhone,
+          moveInDate: iq.moveInDate,
+          message: iq.message,
+        };
+        if (inqRow.propertyId) {
+          const prRows = await db
+            .select({
+              id: schema.properties.id,
+              title: schema.properties.title,
+              ownerId: schema.properties.ownerId,
+              contactPhone: schema.properties.contactPhone,
+              whatsappNumber: schema.properties.whatsappNumber,
+            })
+            .from(schema.properties)
+            .where(eq(schema.properties.id, inqRow.propertyId))
+            .limit(1);
+          if (prRows.length > 0) propRow = prRows[0];
+        }
+        if (propRow?.ownerId) {
+          const owRows = await db
+            .select({ name: schema.users.name, phone: schema.users.phone })
+            .from(schema.users)
+            .where(eq(schema.users.id, propRow.ownerId))
+            .limit(1);
+          if (owRows.length > 0) ownerRow = owRows[0];
+        }
+      }
+
+      const rawOwnerPhone =
+        propRow?.whatsappNumber || propRow?.contactPhone || ownerRow?.phone || null;
+      if (!rawOwnerPhone || !toWhatsAppE164(rawOwnerPhone)) {
+        return NextResponse.json(
+          { error: "Owner phone / WhatsApp number is not available for this property." },
+          { status: 400 }
+        );
+      }
+
+      const portalUrl = `${BRAND_CONFIG.siteUrl}/owner?tab=inquiries`;
+      const pgTitle = propRow?.title || "StaySetu Property";
+      const ownerName = ownerRow?.name || "Owner";
+
+      const message = buildInquiryOwnerWhatsAppMessage({
+        lang: data.lang,
+        ownerName,
+        pgTitle,
+        leadName: inqRow.senderName,
+        leadPhone: inqRow.senderPhone,
+        leadEmail: inqRow.senderEmail,
+        moveInDate: inqRow.moveInDate,
+        leadMessage: inqRow.message,
+        portalUrl,
+      });
+
+      const whatsappUrl = buildWhatsAppUrl({ phone: rawOwnerPhone, message });
+      const whatsappWebUrl = buildWhatsAppWebUrl({ phone: rawOwnerPhone, message });
+      const whatsappAppUrl = buildWhatsAppAppUrl({ phone: rawOwnerPhone, message });
+
+      if (sb) {
+        await sb.from("audit_logs").insert({
+          id: newId("aud"),
+          actor_id: user.id,
+          actor_role: user.role,
+          action: "admin_prepared_owner_inquiry_whatsapp",
+          entity_type: "inquiry",
+          entity_id: data.inquiryId,
+          reason: `lang=${data.lang}`,
+          result: "success",
+        });
+      } else {
+        const db = await getDb();
+        await db.insert(schema.auditLogs).values({
+          id: newId("aud"),
+          actorId: user.id,
+          actorRole: user.role,
+          action: "admin_prepared_owner_inquiry_whatsapp",
+          entityType: "inquiry",
+          entityId: data.inquiryId,
+          reason: `lang=${data.lang}`,
+          result: "success",
+        });
+      }
+
+      return NextResponse.json({
+        ok: true,
+        inquiryId: inqRow.id,
+        pgTitle,
+        ownerName,
+        ownerPhoneMasked: maskIndianPhone(rawOwnerPhone),
+        lang: data.lang,
+        portalUrl,
+        message,
+        whatsappUrl,
+        whatsappWebUrl,
+        whatsappAppUrl,
       });
     }
 
