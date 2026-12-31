@@ -159,15 +159,15 @@ export default async function AhmedabadHubPage() {
             <MapPin className="h-5 w-5 text-[#AE432E]" />
             Browse by Ahmedabad Locality
           </h2>
-          <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
             {localities.map((l) => (
               <Link
                 key={l.id}
                 href={`/ahmedabad/pg/${l.slug}`}
-                className="flex items-center justify-between rounded-lg border border-[#E7E0D7] px-3 py-2 hover:border-[#40243B]"
+                className="flex items-center justify-between gap-2 rounded-lg border border-[#E7E0D7] px-3 py-2 hover:border-[#40243B]"
               >
-                <span className="font-medium text-[#162B2B]">{l.name}</span>
-                <span className="font-mono text-[#126859]">
+                <span className="min-w-0 truncate font-medium text-[#162B2B]">{l.name}</span>
+                <span className="shrink-0 font-mono text-[#126859]">
                   {l.avgRentMin ? formatINR(l.avgRentMin) : ""}
                 </span>
               </Link>

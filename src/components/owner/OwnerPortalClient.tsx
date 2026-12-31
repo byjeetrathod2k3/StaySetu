@@ -986,7 +986,7 @@ export function OwnerPortalClient({
                 <Select
                   value={foodType}
                   onChange={(e) => setFoodType(e.target.value)}
-                  className="w-44"
+                  className="w-full sm:w-44"
                 >
                   <option value="veg_only">Pure Veg Only</option>
                   <option value="veg_nonveg">Veg &amp; Non-Veg</option>
@@ -1155,14 +1155,14 @@ export function OwnerPortalClient({
 
       {activeTab === "inquiries" && (
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="text-lg font-bold text-[#40243B]">
               Inquiries &amp; Visit Requests
             </h2>
             <Select
               value={inqFilter}
               onChange={(e) => setInqFilter(e.target.value)}
-              className="w-44 h-9 text-xs"
+              className="w-full sm:w-44 h-9 text-xs"
             >
               <option value="all">All Statuses</option>
               <option value="new">New</option>

@@ -128,7 +128,7 @@ export function LocationSearchBox({
             aria-label="Accommodation type"
             value={type}
             onChange={(e) => setType(e.target.value)}
-            className="h-10 rounded-lg bg-[#FFFAF1] px-3 text-sm font-medium text-[#40243B] focus:outline-none"
+            className="h-10 flex-1 min-w-0 rounded-lg bg-[#FFFAF1] px-3 text-sm font-medium text-[#40243B] focus:outline-none sm:flex-initial"
           >
             <option value="all">All Stays</option>
             <option value="pg">PG</option>

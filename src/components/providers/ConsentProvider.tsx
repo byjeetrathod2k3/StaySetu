@@ -268,7 +268,7 @@ export function ConsentProvider({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={openPreferences}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E7E0D7] bg-[#FFFAF1] px-3 text-xs font-semibold text-[#162B2B] hover:border-[#40243B]/40 cursor-pointer"
+                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-lg border border-[#E7E0D7] bg-[#FFFAF1] px-3 text-xs font-semibold text-[#162B2B] hover:border-[#40243B]/40 cursor-pointer"
               >
                 <Settings2 className="h-3.5 w-3.5" />
                 Customize
@@ -276,14 +276,14 @@ export function ConsentProvider({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={rejectOptional}
-                className="inline-flex h-9 items-center rounded-lg border border-[#40243B] bg-white px-3.5 text-xs font-semibold text-[#40243B] hover:bg-[#FFFAF1] cursor-pointer"
+                className="inline-flex h-10 sm:h-9 items-center rounded-lg border border-[#40243B] bg-white px-3.5 text-xs font-semibold text-[#40243B] hover:bg-[#FFFAF1] cursor-pointer"
               >
                 Reject Optional
               </button>
               <button
                 type="button"
                 onClick={acceptAll}
-                className="inline-flex h-9 items-center rounded-lg bg-[#40243B] px-3.5 text-xs font-semibold text-white hover:bg-[#40243B]/90 cursor-pointer"
+                className="inline-flex h-10 sm:h-9 items-center rounded-lg bg-[#40243B] px-3.5 text-xs font-semibold text-white hover:bg-[#40243B]/90 cursor-pointer"
               >
                 Accept All
               </button>

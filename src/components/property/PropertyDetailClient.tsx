@@ -120,42 +120,50 @@ export function PropertyContactBox({
           type="button"
           variant="outline"
           size="sm"
+          className="h-10 px-2 sm:h-8 sm:px-3"
           onClick={() => toggleFavorite(propertyId)}
         >
-          <Heart className={`h-4 w-4 ${isSaved ? "fill-[#c2410c] text-[#c2410c]" : ""}`} />
+          <Heart className={`h-4 w-4 shrink-0 ${isSaved ? "fill-[#c2410c] text-[#c2410c]" : ""}`} />
           <span>{isSaved ? "Saved" : "Save"}</span>
         </Button>
         <Button
           type="button"
           variant="outline"
           size="sm"
+          className="h-10 px-2 sm:h-8 sm:px-3"
           onClick={() => toggleCompare(propertyId)}
         >
-          <GitCompare className={`h-4 w-4 ${isCompared ? "text-[#c2410c]" : ""}`} />
+          <GitCompare className={`h-4 w-4 shrink-0 ${isCompared ? "text-[#c2410c]" : ""}`} />
           <span>{isCompared ? "Added" : "Compare"}</span>
         </Button>
-        <Button type="button" variant="outline" size="sm" onClick={handleShare}>
-          <Share2 className="h-4 w-4" />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-10 px-2 sm:h-8 sm:px-3"
+          onClick={handleShare}
+        >
+          <Share2 className="h-4 w-4 shrink-0" />
           <span>{copied ? "Copied" : "Share"}</span>
         </Button>
       </div>
 
       {/* Organic Sharing & Poster */}
-      <div className="flex items-center justify-between gap-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <a
           href={`https://wa.me/?text=${encodeURIComponent(
             `Check out "${propertyTitle}" on StaySetu (Zero Brokerage): ${typeof window !== "undefined" ? window.location.href : ""}`
           )}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-medium text-[#126859] hover:underline"
+          className="py-1 font-medium text-[#126859] hover:underline"
         >
           Share on WhatsApp →
         </a>
         {propertySlug && (
           <a
             href={`/property/${propertySlug}/poster`}
-            className="font-medium text-[#40243B] hover:underline"
+            className="py-1 font-medium text-[#40243B] hover:underline"
           >
             Printable Poster →
           </a>
@@ -229,17 +237,19 @@ export function PropertyContactBox({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Input
                 placeholder="Phone (optional)"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                className="min-w-0"
               />
               <Input
                 type="date"
                 aria-label="Expected move-in date"
                 value={moveInDate}
                 onChange={(e) => setMoveInDate(e.target.value)}
+                className="min-w-0"
               />
             </div>
             <Textarea

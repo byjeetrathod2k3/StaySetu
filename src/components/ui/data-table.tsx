@@ -135,7 +135,7 @@ export function DataTable<T extends { id: string }>({
                 setStatusVal(e.target.value);
                 setPage(1);
               }}
-              className="h-9 w-44 text-xs"
+              className="h-9 w-full sm:w-44 text-xs"
             >
               <option value="all">All {statusFilter.label}</option>
               {statusFilter.options.map((opt) => (

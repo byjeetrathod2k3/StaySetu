@@ -91,7 +91,7 @@ export default function LeafletMap({
   return (
     <div
       ref={containerRef}
-      className={className}
+      className={`isolate relative z-0 ${className}`}
       aria-label="Interactive StaySetu Ahmedabad accommodation map"
     />
   );

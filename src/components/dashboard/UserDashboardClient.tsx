@@ -549,7 +549,7 @@ export function UserDashboardClient({
                 placeholder="Max Budget ₹"
               />
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <Select value={foodPreference} onChange={(e) => setFoodPreference(e.target.value)}>
                 <option value="veg">Veg</option>
                 <option value="non_veg">Non-Veg</option>

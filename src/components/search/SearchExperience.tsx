@@ -337,7 +337,7 @@ export function SearchExperience({
                     gender: active && g.val !== "all" ? "all" : g.val,
                   })
                 }
-                className={`h-8 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
+                className={`h-9 sm:h-8 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
                   active
                     ? "border-[#c2410c] bg-[#fff7ed] text-[#c2410c]"
                     : "border-[#e7e5e4] bg-white text-[#57534e] hover:border-[#d6d3d1]"
@@ -494,7 +494,7 @@ export function SearchExperience({
             aria-label="Sort results"
             value={filters.sort}
             onChange={(e) => updateFilters({ sort: e.target.value })}
-            className="h-9 w-44 text-xs"
+            className="h-9 w-full sm:w-44 text-xs"
           >
             <option value="relevant">Sort: Relevant</option>
             <option value="rent_asc">Rent: Low to High</option>

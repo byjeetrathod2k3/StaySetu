@@ -340,7 +340,7 @@ export default async function HomePage() {
 
       {/* Local Accommodation Guides */}
       <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
-        <div className="flex items-end justify-between">
+        <div className="flex items-end justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold text-[#1c1917] sm:text-2xl">
               Ahmedabad Accommodation Guides
@@ -351,7 +351,7 @@ export default async function HomePage() {
           </div>
           <Link
             href="/guides"
-            className="text-sm font-semibold text-[#c2410c] hover:underline"
+            className="shrink-0 text-sm font-semibold text-[#c2410c] hover:underline"
           >
             All guides →
           </Link>

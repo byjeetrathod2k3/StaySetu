@@ -209,12 +209,17 @@ export default async function PropertyDetailPage({
               </Badge>
             </div>
 
-            <h1 className="mt-3 text-2xl font-bold text-[#1c1917] sm:text-3xl">
+            <h1 className="mt-3 text-2xl font-bold text-[#1c1917] sm:text-3xl break-words">
               {prop.title}
             </h1>
-            <p className="mt-1.5 flex items-center gap-1.5 text-sm text-[#57534e]">
-              <MapPin className="h-4 w-4 text-[#c2410c]" />
-              {prop.addressLine} · PIN {prop.pinCode}
+            <p className="mt-1.5 flex items-start gap-1.5 text-sm text-[#57534e]">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#c2410c]" />
+              <span>
+                {prop.addressLine}
+                {prop.pinCode && !prop.addressLine.includes(prop.pinCode)
+                  ? ` · PIN ${prop.pinCode}`
+                  : ""}
+              </span>
             </p>
           </div>
 
@@ -321,49 +326,61 @@ export default async function PropertyDetailPage({
             <h2 className="text-lg font-bold text-[#1c1917]">
               Available Room Types
             </h2>
-            <div className="mt-3 divide-y divide-[#e7e5e4]">
-              {prop.roomTypes.map((rt) => (
-                <div
-                  key={rt.id}
-                  className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center"
-                >
-                  <div>
-                    <div className="font-semibold text-[#1c1917]">{rt.name}</div>
-                    <div className="text-xs text-[#57534e]">
-                      {rt.sharingCapacity === 1
-                        ? "Private Room"
-                        : `${rt.sharingCapacity}-Sharing`}{" "}
-                      · {rt.isAc ? "AC" : "Non-AC"} ·{" "}
-                      {rt.attachedBathroom ? "Attached Bath" : "Shared Bath"}
+            {prop.roomTypes.length > 0 ? (
+              <div className="mt-3 divide-y divide-[#e7e5e4]">
+                {prop.roomTypes.map((rt) => (
+                  <div
+                    key={rt.id}
+                    className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center"
+                  >
+                    <div>
+                      <div className="font-semibold text-[#1c1917]">{rt.name}</div>
+                      <div className="text-xs text-[#57534e]">
+                        {rt.sharingCapacity === 1
+                          ? "Private Room"
+                          : `${rt.sharingCapacity}-Sharing`}{" "}
+                        · {rt.isAc ? "AC" : "Non-AC"} ·{" "}
+                        {rt.attachedBathroom ? "Attached Bath" : "Shared Bath"}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <span className="text-xs font-medium text-[#0f766e]">
+                        {rt.availableBeds} bed{rt.availableBeds === 1 ? "" : "s"} open
+                      </span>
+                      <span className="font-mono text-base font-bold text-[#1c1917]">
+                        {formatINR(rt.monthlyRent)}/mo
+                      </span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <span className="text-xs font-medium text-[#0f766e]">
-                      {rt.availableBeds} bed{rt.availableBeds === 1 ? "" : "s"} open
-                    </span>
-                    <span className="font-mono text-base font-bold text-[#1c1917]">
-                      {formatINR(rt.monthlyRent)}/mo
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-2 rounded-lg bg-[#faf9f6] px-3.5 py-2.5 text-xs text-[#57534e]">
+                Room types and bed-wise pricing are being updated. Contact the owner directly to confirm sharing options and availability.
+              </p>
+            )}
           </section>
 
           {/* Amenities */}
           <section className="rounded-xl border border-[#e7e5e4] bg-white p-5">
             <h2 className="text-lg font-bold text-[#1c1917]">Amenities</h2>
-            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {prop.amenities.map((am) => (
-                <div
-                  key={am.id}
-                  className="flex items-center gap-2 rounded-lg bg-[#faf9f6] px-3 py-2 text-xs font-medium text-[#1c1917]"
-                >
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0f766e]" />
-                  {am.name}
-                </div>
-              ))}
-            </div>
+            {prop.amenities.length > 0 ? (
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {prop.amenities.map((am) => (
+                  <div
+                    key={am.id}
+                    className="flex items-center gap-2 rounded-lg bg-[#faf9f6] px-3 py-2 text-xs font-medium text-[#1c1917]"
+                  >
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0f766e]" />
+                    <span className="min-w-0 break-words">{am.name}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-2 rounded-lg bg-[#faf9f6] px-3.5 py-2.5 text-xs text-[#57534e]">
+                Amenities list is not yet updated for this listing. Confirm Wi-Fi, laundry, and AC availability with the owner.
+              </p>
+            )}
           </section>
 
           {/* Food & House Rules */}
@@ -389,7 +406,9 @@ export default async function PropertyDetailPage({
                   Curfew &amp; Visitors
                 </div>
                 <p className="mt-1 text-xs text-[#57534e]">
-                  Curfew: {prop.curfewTime} · {prop.visitorPolicy}
+                  {prop.curfewTime === prop.visitorPolicy
+                    ? `Curfew & Visitors: ${prop.curfewTime}`
+                    : `Curfew: ${prop.curfewTime} · Visitors: ${prop.visitorPolicy}`}
                 </p>
               </div>
             </div>

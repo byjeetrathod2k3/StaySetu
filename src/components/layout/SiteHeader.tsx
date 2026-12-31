@@ -146,7 +146,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
           {user ? (
             <Link
               href={dashboardHref}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#40243B] px-3 text-xs font-semibold text-[#FFFAF1] hover:bg-[#2F192B] whitespace-nowrap"
+              className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-lg bg-[#40243B] px-3 text-xs font-semibold text-[#FFFAF1] hover:bg-[#2F192B] whitespace-nowrap"
             >
               <span className="max-w-[84px] truncate">{user.name.split(" ")[0]}</span>
               <span className="hidden md:inline rounded bg-[#DCE78A] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#40243B]">
@@ -156,7 +156,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
           ) : (
             <Link
               href="/login"
-              className="inline-flex h-8 items-center rounded-lg bg-[#40243B] px-3.5 text-xs font-semibold text-[#FFFAF1] hover:bg-[#2F192B] whitespace-nowrap"
+              className="inline-flex h-9 sm:h-8 items-center rounded-lg bg-[#40243B] px-3.5 text-xs font-semibold text-[#FFFAF1] hover:bg-[#2F192B] whitespace-nowrap"
             >
               {t.signIn}
             </Link>
@@ -197,7 +197,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className="rounded-lg px-3 py-2.5 text-sm font-medium text-[#162B2B] hover:bg-[#f7f1e7]"
+                className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-medium text-[#162B2B] hover:bg-[#f7f1e7]"
               >
                 {item.label}
               </Link>
@@ -205,21 +205,21 @@ export function SiteHeader({ user }: SiteHeaderProps) {
             <Link
               href="/compare"
               onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-[#162B2B] hover:bg-[#f7f1e7]"
+              className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-medium text-[#162B2B] hover:bg-[#f7f1e7]"
             >
               {t.compare} ({compareIds.length})
             </Link>
             <Link
               href="/saved"
               onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-[#162B2B] hover:bg-[#f7f1e7]"
+              className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-medium text-[#162B2B] hover:bg-[#f7f1e7]"
             >
               {t.saved} ({favoriteIds.length})
             </Link>
             <Link
               href="/list-property"
               onClick={() => setMobileOpen(false)}
-              className="mt-2 rounded-lg bg-[#40243B] px-3 py-2.5 text-center text-sm font-semibold text-[#FFFAF1]"
+              className="mt-2 flex min-h-[44px] items-center justify-center rounded-lg bg-[#40243B] px-3 py-2 text-center text-sm font-semibold text-[#FFFAF1]"
             >
               {t.listFree}
             </Link>

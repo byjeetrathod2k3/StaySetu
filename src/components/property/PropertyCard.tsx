@@ -65,6 +65,7 @@ export function PropertyCard({
                 : "object-contain bg-[#FFFAF1]"
             }`}
             loading="lazy"
+            decoding="async"
           />
         </Link>
 
@@ -92,14 +93,14 @@ export function PropertyCard({
         </div>
 
         {/* Top-right save & compare */}
-        <div className="absolute right-3 top-3 flex items-center gap-1.5">
+        <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => toggleCompare(property.id)}
             aria-label={isCompared ? "Remove from compare" : "Add to compare"}
             title={isCompared ? "Remove from compare" : "Compare"}
             className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-full border bg-white/95 shadow-xs transition-colors cursor-pointer",
+              "flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border bg-white/95 shadow-xs transition-colors cursor-pointer",
               isCompared
                 ? "border-[#AE432E] text-[#AE432E]"
                 : "border-[#E7E0D7] text-[#6A5864] hover:text-[#40243B]"
@@ -113,7 +114,7 @@ export function PropertyCard({
             aria-label={isSaved ? "Remove from saved" : "Save property"}
             title={isSaved ? "Saved" : "Save property"}
             className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-full border bg-white/95 shadow-xs transition-colors cursor-pointer",
+              "flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border bg-white/95 shadow-xs transition-colors cursor-pointer",
               isSaved
                 ? "border-[#AE432E] text-[#AE432E]"
                 : "border-[#E7E0D7] text-[#6A5864] hover:text-[#AE432E]"

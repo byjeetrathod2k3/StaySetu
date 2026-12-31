@@ -104,7 +104,7 @@ export function ToolsClient({ localities }: { localities: LocalityStat[] }) {
         <div className="inline-flex items-center gap-1.5 rounded-full bg-[#DCE78A] px-3 py-1 text-xs font-bold text-[#40243B]">
           100% Free Utilities · No Sign-In Required
         </div>
-        <h1 className="mt-3 text-3xl font-bold text-[#40243B]">
+        <h1 className="mt-3 text-2xl font-bold text-[#40243B] sm:text-3xl">
           StaySetu Planning &amp; Comparison Tools
         </h1>
         <p className="mt-1 text-sm text-[#6A5864]">
@@ -143,7 +143,7 @@ export function ToolsClient({ localities }: { localities: LocalityStat[] }) {
       {/* 1. True Monthly Cost Calculator */}
       {activeTab === "calculator" && (
         <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2 grid grid-cols-1 gap-4 rounded-xl border border-[#E7E0D7] bg-white p-6 sm:grid-cols-2">
+          <div className="lg:col-span-2 grid grid-cols-1 gap-4 rounded-xl border border-[#E7E0D7] bg-white p-4 sm:grid-cols-2 sm:p-6">
             <div>
               <label className="block text-xs font-semibold text-[#40243B]">
                 Monthly Rent (₹)
@@ -255,7 +255,7 @@ export function ToolsClient({ localities }: { localities: LocalityStat[] }) {
                 Includes 1st month rent + refundable deposit + one-time charges.
               </p>
             </div>
-            <Link href={`/search?maxRent=${rent}`}>
+            <Link href={`/search?maxRent=${rent}`} className="block">
               <Button variant="accent" className="w-full">
                 Find Stays Under {formatINR(rent)}
               </Button>
@@ -323,7 +323,7 @@ export function ToolsClient({ localities }: { localities: LocalityStat[] }) {
                     </span>
                   </div>
                 </div>
-                <Link href={`/ahmedabad/pg/${l.slug}`}>
+                <Link href={`/ahmedabad/pg/${l.slug}`} className="block">
                   <Button variant="outline" size="sm" className="w-full">
                     Explore {l.name} PGs →
                   </Button>
@@ -337,8 +337,8 @@ export function ToolsClient({ localities }: { localities: LocalityStat[] }) {
       {/* 3. Room-Sharing Expense Splitter */}
       {activeTab === "splitter" && (
         <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="rounded-xl border border-[#E7E0D7] bg-white p-6 space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+          <div className="rounded-xl border border-[#E7E0D7] bg-white p-4 sm:p-6 space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-[#40243B]">
                   Number of Flatmates
@@ -424,7 +424,7 @@ export function ToolsClient({ localities }: { localities: LocalityStat[] }) {
             <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-lg bg-[#FFFAF1] p-4 text-xs leading-relaxed text-[#162B2B]">
               {PG_INSPECTION_CHECKLIST}
             </pre>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 size="sm"
@@ -454,7 +454,7 @@ export function ToolsClient({ localities }: { localities: LocalityStat[] }) {
             <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-lg bg-[#FFFAF1] p-4 text-xs leading-relaxed text-[#162B2B]">
               {MOVING_CHECKLIST}
             </pre>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 size="sm"
