@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import { Plus_Jakarta_Sans, Manrope, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { BRAND_CONFIG } from "@/config/brand";
@@ -115,16 +114,21 @@ export default async function RootLayout({
       lang="en"
       className={`${plusJakarta.variable} ${manrope.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen flex flex-col bg-[#FFFAF1] text-[#162B2B]">
-        <Script
+      <head>
+        {/* eslint-disable-next-line @next/next/next-script-for-ga */}
+        <script
+          async
           src="https://www.googletagmanager.com/gtm.js?id=GTM-TNV7ZJB6"
-          strategy="afterInteractive"
         />
-        <Script id="gtm-init" strategy="afterInteractive">
-          {`window.dataLayer = window.dataLayer || [];
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());`}
-        </Script>
+gtag('js', new Date());`,
+          }}
+        />
+      </head>
+      <body className="min-h-screen flex flex-col bg-[#FFFAF1] text-[#162B2B]">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
