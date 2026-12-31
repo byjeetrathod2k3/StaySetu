@@ -139,6 +139,8 @@ interface AdminInquiry {
   message: string;
   status: string;
   createdAt: string;
+  waSentCount?: number;
+  waLastSentAt?: string | null;
 }
 
 type AdminSection =
@@ -198,6 +200,7 @@ export function AdminPortalClient({
   const [inquiries, setInquiries] = useState<AdminInquiry[]>(initialInquiries);
   const [inqQuery, setInqQuery] = useState("");
   const [inqStatusFilter, setInqStatusFilter] = useState("all");
+  const [inqWaFilter, setInqWaFilter] = useState<"all" | "not_sent" | "sent">("all");
   const [revealedPii, setRevealedPii] = useState<
     Record<string, { senderEmail: string; senderPhone: string | null }>
   >({});
@@ -209,6 +212,7 @@ export function AdminPortalClient({
     ownerName: string;
     ownerPhoneMasked: string;
     isMagicLink?: boolean;
+    isReminder?: boolean;
     lang: "en" | "hinglish" | "gu" | "hi";
     portalUrl: string;
     message: string;
@@ -1294,7 +1298,21 @@ export function AdminPortalClient({
                     </option>
                     <option value="closed">Closed ({inquiries.filter((i) => i.status === "closed").length})</option>
                   </Select>
-                  {(inqQuery || inqStatusFilter !== "all") && (
+                  <Select
+                    aria-label="Filter inquiries by WhatsApp sent status"
+                    value={inqWaFilter}
+                    onChange={(e) => setInqWaFilter(e.target.value as "all" | "not_sent" | "sent")}
+                    className="h-9 w-full sm:w-44 text-xs"
+                  >
+                    <option value="all">All WhatsApp ({inquiries.length})</option>
+                    <option value="not_sent">
+                      Not Sent Yet ({inquiries.filter((i) => (i.waSentCount || 0) === 0).length})
+                    </option>
+                    <option value="sent">
+                      WhatsApp Sent ({inquiries.filter((i) => (i.waSentCount || 0) > 0).length})
+                    </option>
+                  </Select>
+                  {(inqQuery || inqStatusFilter !== "all" || inqWaFilter !== "all") && (
                     <Button
                       type="button"
                       size="sm"
@@ -1302,6 +1320,7 @@ export function AdminPortalClient({
                       onClick={() => {
                         setInqQuery("");
                         setInqStatusFilter("all");
+                        setInqWaFilter("all");
                       }}
                     >
                       Clear
@@ -1314,6 +1333,9 @@ export function AdminPortalClient({
                 const q = inqQuery.trim().toLowerCase();
                 const filteredInq = inquiries.filter((iq) => {
                   if (inqStatusFilter !== "all" && iq.status !== inqStatusFilter) return false;
+                  const sentCount = iq.waSentCount || 0;
+                  if (inqWaFilter === "not_sent" && sentCount > 0) return false;
+                  if (inqWaFilter === "sent" && sentCount === 0) return false;
                   if (!q) return true;
                   return (
                     iq.propertyTitle.toLowerCase().includes(q) ||
@@ -1344,6 +1366,17 @@ export function AdminPortalClient({
                                 <Badge variant={iq.status === "new" ? "demo" : "verified"}>
                                   {iq.status.replace("_", " ")}
                                 </Badge>
+                                {(iq.waSentCount || 0) > 0 ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                    <Check className="h-3 w-3" />
+                                    WhatsApp Sent ({iq.waSentCount}x
+                                    {iq.waLastSentAt ? ` · ${formatDateShort(iq.waLastSentAt)}` : ""})
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                                    WhatsApp Not Sent
+                                  </span>
+                                )}
                                 <span className="text-xs text-[#6A5864]">
                                   {formatDateShort(iq.createdAt)}
                                 </span>
@@ -1371,8 +1404,13 @@ export function AdminPortalClient({
                                 type="button"
                                 size="sm"
                                 disabled={waLoadingId === iq.id}
-                                className="bg-[#25D366] text-white hover:bg-[#22bf5b]"
+                                className={
+                                  (iq.waSentCount || 0) > 0
+                                    ? "bg-[#126859] text-white hover:bg-[#0e5246]"
+                                    : "bg-[#25D366] text-white hover:bg-[#22bf5b]"
+                                }
                                 onClick={async () => {
+                                  const isResend = (iq.waSentCount || 0) > 0;
                                   setWaLoadingId(iq.id);
                                   try {
                                     const res = await fetch("/api/admin/inquiries", {
@@ -1382,6 +1420,7 @@ export function AdminPortalClient({
                                         action: "prepare_owner_whatsapp",
                                         inquiryId: iq.id,
                                         lang: "en",
+                                        isReminder: isResend,
                                       }),
                                     });
                                     const d = await res.json();
@@ -1397,7 +1436,11 @@ export function AdminPortalClient({
                                 }}
                               >
                                 <MessageCircle className="h-3.5 w-3.5" />
-                                {waLoadingId === iq.id ? "Preparing..." : "WhatsApp Owner"}
+                                {waLoadingId === iq.id
+                                  ? "Preparing..."
+                                  : (iq.waSentCount || 0) > 0
+                                  ? "Resend WhatsApp"
+                                  : "WhatsApp Owner"}
                               </Button>
 
                               {!pii && (
@@ -1550,57 +1593,112 @@ export function AdminPortalClient({
                       </button>
                     </div>
 
-                    {/* Language Switcher (English Main, Namaste Hinglish, Gujarati, Hindi) */}
-                    <div className="mt-4">
-                      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6A5864]">
-                        Message Language
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {(
-                          [
-                            { id: "en", label: "English (Main)" },
-                            { id: "hinglish", label: "Namaste Hinglish" },
-                            { id: "gu", label: "ગુજરાતી (Gujarati)" },
-                            { id: "hi", label: "हिन्दी (Hindi)" },
-                          ] as const
-                        ).map((l) => {
-                          const active = waModal.lang === l.id;
-                          return (
-                            <button
-                              key={l.id}
-                              type="button"
-                              disabled={waLoadingId === waModal.inquiryId}
-                              onClick={async () => {
-                                setWaLoadingId(waModal.inquiryId);
-                                try {
-                                  const res = await fetch("/api/admin/inquiries", {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({
-                                      action: "prepare_owner_whatsapp",
-                                      inquiryId: waModal.inquiryId,
-                                      lang: l.id,
-                                    }),
-                                  });
-                                  const d = await res.json();
-                                  if (res.ok) {
-                                    setWaModal(d);
-                                    setWaCopied(false);
+                    {/* Message Tone & Language Switcher */}
+                    <div className="mt-4 space-y-3">
+                      <div>
+                        <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6A5864]">
+                          Message Style
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(
+                            [
+                              { isRem: false, label: "Initial Lead Alert" },
+                              { isRem: true, label: "Follow-up Reminder (Re-notify)" },
+                            ] as const
+                          ).map((mode) => {
+                            const active = Boolean(waModal.isReminder) === mode.isRem;
+                            return (
+                              <button
+                                key={String(mode.isRem)}
+                                type="button"
+                                disabled={waLoadingId === waModal.inquiryId}
+                                onClick={async () => {
+                                  setWaLoadingId(waModal.inquiryId);
+                                  try {
+                                    const res = await fetch("/api/admin/inquiries", {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({
+                                        action: "prepare_owner_whatsapp",
+                                        inquiryId: waModal.inquiryId,
+                                        lang: waModal.lang,
+                                        isReminder: mode.isRem,
+                                      }),
+                                    });
+                                    const d = await res.json();
+                                    if (res.ok) {
+                                      setWaModal(d);
+                                      setWaCopied(false);
+                                    }
+                                  } finally {
+                                    setWaLoadingId(null);
                                   }
-                                } finally {
-                                  setWaLoadingId(null);
-                                }
-                              }}
-                              className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                                active
-                                  ? "border-[#40243B] bg-[#40243B] text-[#FFFAF1]"
-                                  : "border-[#E7E0D7] bg-white text-[#6A5864] hover:border-[#40243B] hover:text-[#40243B]"
-                              }`}
-                            >
-                              {l.label}
-                            </button>
-                          );
-                        })}
+                                }}
+                                className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                                  active
+                                    ? "border-[#126859] bg-[#126859] text-white"
+                                    : "border-[#E7E0D7] bg-white text-[#6A5864] hover:border-[#126859]"
+                                }`}
+                              >
+                                {mode.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6A5864]">
+                          Message Language
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(
+                            [
+                              { id: "en", label: "English (Main)" },
+                              { id: "hinglish", label: "Namaste Hinglish" },
+                              { id: "gu", label: "ગુજરાતી (Gujarati)" },
+                              { id: "hi", label: "हिन्दी (Hindi)" },
+                            ] as const
+                          ).map((l) => {
+                            const active = waModal.lang === l.id;
+                            return (
+                              <button
+                                key={l.id}
+                                type="button"
+                                disabled={waLoadingId === waModal.inquiryId}
+                                onClick={async () => {
+                                  setWaLoadingId(waModal.inquiryId);
+                                  try {
+                                    const res = await fetch("/api/admin/inquiries", {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({
+                                        action: "prepare_owner_whatsapp",
+                                        inquiryId: waModal.inquiryId,
+                                        lang: l.id,
+                                        isReminder: Boolean(waModal.isReminder),
+                                      }),
+                                    });
+                                    const d = await res.json();
+                                    if (res.ok) {
+                                      setWaModal(d);
+                                      setWaCopied(false);
+                                    }
+                                  } finally {
+                                    setWaLoadingId(null);
+                                  }
+                                }}
+                                className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                                  active
+                                    ? "border-[#40243B] bg-[#40243B] text-[#FFFAF1]"
+                                    : "border-[#E7E0D7] bg-white text-[#6A5864] hover:border-[#40243B] hover:text-[#40243B]"
+                                }`}
+                              >
+                                {l.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
 
@@ -1631,6 +1729,34 @@ export function AdminPortalClient({
                         {(waModal.whatsappAppUrl || waModal.whatsappUrl) && (
                           <a
                             href={waModal.whatsappAppUrl || waModal.whatsappUrl || "#"}
+                            onClick={() => {
+                              fetch("/api/admin/inquiries", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  action: "mark_whatsapp_sent",
+                                  inquiryId: waModal.inquiryId,
+                                  lang: waModal.lang,
+                                  isReminder: Boolean(waModal.isReminder),
+                                }),
+                              })
+                                .then((r) => (r.ok ? r.json() : null))
+                                .then((d) => {
+                                  if (d?.ok) {
+                                    setInquiries((prev) =>
+                                      prev.map((row) =>
+                                        row.id === waModal.inquiryId
+                                          ? {
+                                              ...row,
+                                              waSentCount: (row.waSentCount || 0) + 1,
+                                              waLastSentAt: d.waLastSentAt,
+                                            }
+                                          : row
+                                      )
+                                    );
+                                  }
+                                });
+                            }}
                             className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#25D366] px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-[#22bf5b] md:hidden"
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
@@ -1643,6 +1769,34 @@ export function AdminPortalClient({
                             href={waModal.whatsappWebUrl}
                             target="staysetu_whatsapp_web"
                             rel="noopener noreferrer"
+                            onClick={() => {
+                              fetch("/api/admin/inquiries", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  action: "mark_whatsapp_sent",
+                                  inquiryId: waModal.inquiryId,
+                                  lang: waModal.lang,
+                                  isReminder: Boolean(waModal.isReminder),
+                                }),
+                              })
+                                .then((r) => (r.ok ? r.json() : null))
+                                .then((d) => {
+                                  if (d?.ok) {
+                                    setInquiries((prev) =>
+                                      prev.map((row) =>
+                                        row.id === waModal.inquiryId
+                                          ? {
+                                              ...row,
+                                              waSentCount: (row.waSentCount || 0) + 1,
+                                              waLastSentAt: d.waLastSentAt,
+                                            }
+                                          : row
+                                      )
+                                    );
+                                  }
+                                });
+                            }}
                             className="hidden h-9 items-center gap-1.5 rounded-lg bg-[#25D366] px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-[#22bf5b] md:inline-flex"
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
@@ -1655,6 +1809,34 @@ export function AdminPortalClient({
                             href={waModal.whatsappUrl}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() => {
+                              fetch("/api/admin/inquiries", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  action: "mark_whatsapp_sent",
+                                  inquiryId: waModal.inquiryId,
+                                  lang: waModal.lang,
+                                  isReminder: Boolean(waModal.isReminder),
+                                }),
+                              })
+                                .then((r) => (r.ok ? r.json() : null))
+                                .then((d) => {
+                                  if (d?.ok) {
+                                    setInquiries((prev) =>
+                                      prev.map((row) =>
+                                        row.id === waModal.inquiryId
+                                          ? {
+                                              ...row,
+                                              waSentCount: (row.waSentCount || 0) + 1,
+                                              waLastSentAt: d.waLastSentAt,
+                                            }
+                                          : row
+                                      )
+                                    );
+                                  }
+                                });
+                            }}
                             className="hidden h-9 items-center gap-1 rounded-lg border border-[#E7E0D7] bg-white px-2.5 text-xs font-medium text-[#6A5864] hover:bg-[#FAF4E8] hover:text-[#40243B] md:inline-flex"
                           >
                             <span>App</span>
@@ -1678,6 +1860,43 @@ export function AdminPortalClient({
                             <Copy className="mr-1.5 h-3.5 w-3.5" />
                           )}
                           {waCopied ? "Copied!" : "Copy Message"}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="verified"
+                          className="h-10 sm:h-9"
+                          onClick={async () => {
+                            const res = await fetch("/api/admin/inquiries", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "mark_whatsapp_sent",
+                                inquiryId: waModal.inquiryId,
+                                lang: waModal.lang,
+                                isReminder: Boolean(waModal.isReminder),
+                              }),
+                            });
+                            const d = await res.json().catch(() => null);
+                            if (res.ok && d?.ok) {
+                              setInquiries((prev) =>
+                                prev.map((row) =>
+                                  row.id === waModal.inquiryId
+                                    ? {
+                                        ...row,
+                                        waSentCount: (row.waSentCount || 0) + 1,
+                                        waLastSentAt: d.waLastSentAt,
+                                      }
+                                    : row
+                                )
+                              );
+                              setMsg("Marked inquiry as WhatsApp sent.");
+                              setWaModal(null);
+                            }
+                          }}
+                        >
+                          <Check className="mr-1 h-3.5 w-3.5" />
+                          Mark as Sent
                         </Button>
                       </div>
 

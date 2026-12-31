@@ -34,6 +34,13 @@ const actionSchema = z.discriminatedUnion("action", [
     action: z.literal("prepare_owner_whatsapp"),
     inquiryId: z.string().min(1),
     lang: z.enum(["en", "hinglish", "gu", "hi"]).default("en"),
+    isReminder: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal("mark_whatsapp_sent"),
+    inquiryId: z.string().min(1),
+    lang: z.enum(["en", "hinglish", "gu", "hi"]).default("en"),
+    isReminder: z.boolean().optional(),
   }),
 ]);
 
@@ -374,6 +381,7 @@ export async function POST(req: NextRequest) {
 
       const message = buildInquiryOwnerWhatsAppMessage({
         lang: data.lang,
+        isReminder: data.isReminder,
         ownerName,
         pgTitle,
         leadName: inqRow.senderName,
@@ -420,12 +428,47 @@ export async function POST(req: NextRequest) {
         ownerName,
         ownerPhoneMasked: maskIndianPhone(rawOwnerPhone),
         isMagicLink,
+        isReminder: Boolean(data.isReminder),
         lang: data.lang,
         portalUrl,
         message,
         whatsappUrl,
         whatsappWebUrl,
         whatsappAppUrl,
+      });
+    }
+
+    if (data.action === "mark_whatsapp_sent") {
+      const sentAt = new Date();
+      const reason = `lang=${data.lang}${data.isReminder ? ",reminder=true" : ""}`;
+      if (sb) {
+        await sb.from("audit_logs").insert({
+          id: newId("aud"),
+          actor_id: user.id,
+          actor_role: user.role,
+          action: "admin_sent_owner_inquiry_whatsapp",
+          entity_type: "inquiry",
+          entity_id: data.inquiryId,
+          reason,
+          result: "success",
+        });
+      } else {
+        const db = await getDb();
+        await db.insert(schema.auditLogs).values({
+          id: newId("aud"),
+          actorId: user.id,
+          actorRole: user.role,
+          action: "admin_sent_owner_inquiry_whatsapp",
+          entityType: "inquiry",
+          entityId: data.inquiryId,
+          reason,
+          result: "success",
+        });
+      }
+      return NextResponse.json({
+        ok: true,
+        inquiryId: data.inquiryId,
+        waLastSentAt: sentAt.toISOString(),
       });
     }
 

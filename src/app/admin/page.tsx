@@ -1,7 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getCurrentUser } from "@/lib/auth";
@@ -46,6 +46,7 @@ export default async function AdminPage() {
       anaRes,
       locRes,
       amRes,
+      waAuditRes,
     ] = await Promise.all([
       sb
         .from("properties")
@@ -89,9 +90,31 @@ export default async function AdminPage() {
         .limit(200),
       sb.from("analytics_events").select("id", { count: "exact", head: true }),
       sb.from("localities").select("id, name").order("name", { ascending: true }),
-      sb.from("amenities").select("id, name").order("name", { ascending: true }),
+      sb
+        .from("amenities")
+        .select("id, name")
+        .order("name", { ascending: true }),
+      sb
+        .from("audit_logs")
+        .select("entity_id, created_at")
+        .eq("action", "admin_sent_owner_inquiry_whatsapp")
+        .order("created_at", { ascending: false })
+        .limit(500),
     ]);
 
+    const waSentMap = new Map<string, { count: number; lastSentAt: string | null }>();
+    for (const row of waAuditRes.data || []) {
+      const r = row as Record<string, unknown>;
+      const eid = r.entity_id ? String(r.entity_id) : "";
+      if (!eid) continue;
+      const cur = waSentMap.get(eid);
+      const ts = r.created_at ? String(r.created_at) : null;
+      if (!cur) {
+        waSentMap.set(eid, { count: 1, lastSentAt: ts });
+      } else {
+        waSentMap.set(eid, { count: cur.count + 1, lastSentAt: cur.lastSentAt || ts });
+      }
+    }
     const propAmenityMap = new Map<string, string[]>();
     for (const pa of propAmRes.data || []) {
       const pid = String((pa as Record<string, unknown>).property_id);
@@ -221,9 +244,11 @@ export default async function AdminPage() {
         inquiriesCount={inqRes.count ?? 0}
         initialInquiries={(inqRes.data || []).map((iq) => {
           const r = iq as Record<string, unknown>;
+          const id = String(r.id);
           const prop = propMap.get(String(r.property_id));
+          const waInfo = waSentMap.get(id);
           return {
-            id: String(r.id),
+            id,
             propertyId: String(r.property_id),
             propertyTitle: prop?.title || "Listing",
             propertySlug: prop?.slug || "",
@@ -234,6 +259,8 @@ export default async function AdminPage() {
             message: String(r.message),
             status: String(r.status),
             createdAt: String(r.created_at),
+            waSentCount: waInfo?.count ?? 0,
+            waLastSentAt: waInfo?.lastSentAt ?? null,
           };
         })}
         analyticsCount={anaRes.count ?? 0}
@@ -263,6 +290,7 @@ export default async function AdminPage() {
     analyticsRows,
     localityRows,
     amenityRows,
+    waAuditRows,
   ] = await Promise.all([
     db.select().from(schema.properties).orderBy(desc(schema.properties.updatedAt)),
     db.select().from(schema.propertyAmenities),
@@ -288,7 +316,25 @@ export default async function AdminPage() {
     db.select({ id: schema.analyticsEvents.id }).from(schema.analyticsEvents),
     db.select({ id: schema.localities.id, name: schema.localities.name }).from(schema.localities),
     db.select({ id: schema.amenities.id, name: schema.amenities.name }).from(schema.amenities),
+    db
+      .select({ entityId: schema.auditLogs.entityId, createdAt: schema.auditLogs.createdAt })
+      .from(schema.auditLogs)
+      .where(eq(schema.auditLogs.action, "admin_sent_owner_inquiry_whatsapp"))
+      .orderBy(desc(schema.auditLogs.createdAt))
+      .limit(500),
   ]);
+
+  const waSentMap = new Map<string, { count: number; lastSentAt: string | null }>();
+  for (const row of waAuditRows) {
+    if (!row.entityId) continue;
+    const cur = waSentMap.get(row.entityId);
+    const ts = row.createdAt.toISOString();
+    if (!cur) {
+      waSentMap.set(row.entityId, { count: 1, lastSentAt: ts });
+    } else {
+      waSentMap.set(row.entityId, { count: cur.count + 1, lastSentAt: cur.lastSentAt || ts });
+    }
+  }
 
   const propAmenityMap = new Map<string, string[]>();
   for (const pa of propAmenitiesRows) {
@@ -377,6 +423,7 @@ export default async function AdminPage() {
       inquiriesCount={inquiriesRows.length}
       initialInquiries={inquiriesRows.map((iq) => {
         const prop = iq.propertyId ? propMap.get(iq.propertyId) : undefined;
+        const waInfo = waSentMap.get(iq.id);
         return {
           id: iq.id,
           propertyId: iq.propertyId ?? "",
@@ -389,6 +436,8 @@ export default async function AdminPage() {
           message: iq.message,
           status: iq.status,
           createdAt: iq.createdAt.toISOString(),
+          waSentCount: waInfo?.count ?? 0,
+          waLastSentAt: waInfo?.lastSentAt ?? null,
         };
       })}
       analyticsCount={analyticsRows.length}

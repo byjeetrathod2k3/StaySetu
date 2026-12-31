@@ -81,6 +81,7 @@ export type InquiryWhatsAppLang = "en" | "hinglish" | "gu" | "hi";
 
 export function buildInquiryOwnerWhatsAppMessage(params: {
   lang?: InquiryWhatsAppLang;
+  isReminder?: boolean;
   ownerName?: string | null;
   pgTitle: string;
   leadName: string;
@@ -92,11 +93,16 @@ export function buildInquiryOwnerWhatsAppMessage(params: {
 }): string {
   const lang = params.lang || "en";
   const owner = params.ownerName?.trim() || "Owner";
+  const isRem = Boolean(params.isReminder);
 
   if (lang === "hinglish") {
     const lines = [
-      `Namaste ${owner} ji! 🙏`,
-      `Aapki property *${params.pgTitle}* ke liye *StaySetu* par ek naya direct lead / inquiry aaya hai!`,
+      isRem
+        ? `Namaste ${owner} ji! 🙏 Ek gentle reminder — aapki property *${params.pgTitle}* par aaya hua direct lead/inquiry abhi aapke response ka wait kar raha hai!`
+        : `Namaste ${owner} ji! 🙏`,
+      isRem
+        ? null
+        : `Aapki property *${params.pgTitle}* ke liye *StaySetu* par ek naya direct lead / inquiry aaya hai!`,
       ``,
       `*Lead Details:*`,
       `• Naam: ${params.leadName}`,
@@ -105,7 +111,9 @@ export function buildInquiryOwnerWhatsAppMessage(params: {
       params.moveInDate ? `• Move-in Date: ${params.moveInDate}` : null,
       `• Message: "${params.leadMessage}"`,
       ``,
-      `Kripya inhe jaldi direct contact karein (Zero Brokerage) aur apne StaySetu Owner Portal mein status update karein:`,
+      isRem
+        ? `Kripya jaldi inhe call ya message karke bed availability confirm karein (100% Zero Brokerage), ya portal par status update karein:`
+        : `Kripya inhe jaldi direct contact karein (Zero Brokerage) aur apne StaySetu Owner Portal mein status update karein:`,
       params.portalUrl,
       ``,
       `Dhanyavaad, Team StaySetu`,
@@ -115,8 +123,12 @@ export function buildInquiryOwnerWhatsAppMessage(params: {
 
   if (lang === "gu") {
     const lines = [
-      `નમસ્તે ${owner} જી! 🙏`,
-      `તમારી પ્રોપર્ટી *${params.pgTitle}* માટે *StaySetu* પર એક નવી ડાયરેક્ટ ઇન્ક્વાયરી આવી છે!`,
+      isRem
+        ? `નમસ્તે ${owner} જી! 🙏 એક નમ્ર રિમાઇન્ડર — તમારી પ્રોપર્ટી *${params.pgTitle}* પર આવેલી ડાયરેક્ટ ઇન્ક્વાયરી હજી તમારા જવાબની રાહ જોઈ રહી છે!`
+        : `નમસ્તે ${owner} જી! 🙏`,
+      isRem
+        ? null
+        : `તમારી પ્રોપર્ટી *${params.pgTitle}* માટે *StaySetu* પર એક નવી ડાયરેક્ટ ઇન્ક્વાયરી આવી છે!`,
       ``,
       `*લીડ વિગતો:*`,
       `• નામ: ${params.leadName}`,
@@ -125,7 +137,9 @@ export function buildInquiryOwnerWhatsAppMessage(params: {
       params.moveInDate ? `• મૂવ-ઇન તારીખ: ${params.moveInDate}` : null,
       `• સંદેશ: "${params.leadMessage}"`,
       ``,
-      `કૃપા કરીને તેમનો સીધો સંપર્ક કરો (Zero Brokerage) અથવા તમારા StaySetu Owner Portal માં અપડેટ જુઓ:`,
+      isRem
+        ? `કૃપા કરીને જલ્દી તેમનો સીધો સંપર્ક કરીને બેડ ઉપલબ્ધતા જણાવો (Zero Brokerage) અથવા StaySetu Owner Portal માં અપડેટ કરો:`
+        : `કૃપા કરીને તેમનો સીધો સંપર્ક કરો (Zero Brokerage) અથવા તમારા StaySetu Owner Portal માં અપડેટ જુઓ:`,
       params.portalUrl,
       ``,
       `આભાર, ટીમ StaySetu`,
@@ -135,8 +149,12 @@ export function buildInquiryOwnerWhatsAppMessage(params: {
 
   if (lang === "hi") {
     const lines = [
-      `नमस्ते ${owner} जी! 🙏`,
-      `आपकी प्रॉपर्टी *${params.pgTitle}* के लिए *StaySetu* पर एक नई डायरेक्ट इंक्वायरी आई है!`,
+      isRem
+        ? `नमस्ते ${owner} जी! 🙏 एक विनम्र रिमाइंडर — आपकी प्रॉपर्टी *${params.pgTitle}* पर आई हुई डायरेक्ट इंक्वायरी अभी आपके जवाब का इंतज़ार कर रही है!`
+        : `नमस्ते ${owner} जी! 🙏`,
+      isRem
+        ? null
+        : `आपकी प्रॉपर्टी *${params.pgTitle}* के लिए *StaySetu* पर एक नई डायरेक्ट इंक्वायरी आई है!`,
       ``,
       `*लीड विवरण:*`,
       `• नाम: ${params.leadName}`,
@@ -145,7 +163,9 @@ export function buildInquiryOwnerWhatsAppMessage(params: {
       params.moveInDate ? `• मूव-इन तिथि: ${params.moveInDate}` : null,
       `• संदेश: "${params.leadMessage}"`,
       ``,
-      `कृपया उनसे सीधे संपर्क करें (Zero Brokerage) या अपने StaySetu Owner Portal में विवरण देखें:`,
+      isRem
+        ? `कृपया जल्द ही उनसे सीधे संपर्क करके बेड की उपलब्धता बताएं (100% Zero Brokerage), या अपने StaySetu Owner Portal में अपडेट करें:`
+        : `कृपया उनसे सीधे संपर्क करें (Zero Brokerage) या अपने StaySetu Owner Portal में विवरण देखें:`,
       params.portalUrl,
       ``,
       `धन्यवाद, टीम StaySetu`,
@@ -156,7 +176,9 @@ export function buildInquiryOwnerWhatsAppMessage(params: {
   // Default: English
   const lines = [
     `Hello ${owner},`,
-    `You have received a new verified stay inquiry on *StaySetu* for *${params.pgTitle}*!`,
+    isRem
+      ? `*Gentle Reminder:* A seeker is still awaiting your response on their *StaySetu* inquiry for *${params.pgTitle}*!`
+      : `You have received a new verified stay inquiry on *StaySetu* for *${params.pgTitle}*!`,
     ``,
     `*Lead Details:*`,
     `• Name: ${params.leadName}`,
@@ -165,7 +187,9 @@ export function buildInquiryOwnerWhatsAppMessage(params: {
     params.moveInDate ? `• Move-in Date: ${params.moveInDate}` : null,
     `• Message: "${params.leadMessage}"`,
     ``,
-    `Please contact them directly (Zero Brokerage) or manage this inquiry in your StaySetu Owner Portal:`,
+    isRem
+      ? `Please reach out to them at your earliest convenience to confirm bed availability (Zero Brokerage), or update the status in your Owner Portal:`
+      : `Please contact them directly (Zero Brokerage) or manage this inquiry in your StaySetu Owner Portal:`,
     params.portalUrl,
     ``,
     `Team StaySetu`,
