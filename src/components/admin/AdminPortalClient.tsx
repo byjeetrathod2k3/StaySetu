@@ -44,19 +44,34 @@ import { formatDateShort, formatINR } from "@/lib/utils";
 
 interface AdminProperty {
   id: string;
+  ownerId: string;
   title: string;
   slug: string;
+  description: string;
+  localityId: string;
   localityName: string;
+  addressLine: string;
   propertyType: string;
   genderPolicy: string;
+  listingBy: string;
   pinCode: string;
   minRent: number;
   maxRent: number;
   securityDeposit: number;
   availableBeds: number;
   totalBeds: number;
+  electricityCharges: string;
+  foodIncluded: boolean;
+  foodType: string;
+  mealDetails: string;
+  furnishedStatus: string;
+  curfewTime: string;
+  visitorPolicy: string;
   contactConsent: boolean;
   contactPhone: string | null;
+  whatsappNumber: string | null;
+  contactEmail: string | null;
+  amenityIds: string[];
   images: string[];
   status: string;
   verificationStatus: string;
@@ -205,6 +220,7 @@ export function AdminPortalClient({
   const [publisherId, setPublisherId] = useState(initialPublisherId);
   const [msg, setMsg] = useState<string | null>(null);
   const [editingProp, setEditingProp] = useState<AdminProperty | null>(null);
+  const [editPropError, setEditPropError] = useState<string | null>(null);
   const [savingProp, setSavingProp] = useState(false);
   const [addingProp, setAddingProp] = useState(false);
   const [creatingProp, setCreatingProp] = useState(false);
@@ -294,6 +310,36 @@ export function AdminPortalClient({
 
   async function saveEditedProperty() {
     if (!editingProp) return;
+    setEditPropError(null);
+
+    if (editingProp.title.trim().length < 3) {
+      setEditPropError("Property title must be at least 3 characters.");
+      return;
+    }
+    if (editingProp.pinCode && !/^\d{6}$/.test(editingProp.pinCode.trim())) {
+      setEditPropError("PIN code must be a valid 6-digit number.");
+      return;
+    }
+    const minR = Math.max(0, Number(editingProp.minRent) || 0);
+    const maxR = Math.max(0, Number(editingProp.maxRent) || 0);
+    if (maxR > 0 && maxR < minR) {
+      setEditPropError("Max rent cannot be less than Min rent.");
+      return;
+    }
+    const avail = Math.max(0, Number(editingProp.availableBeds) || 0);
+    const total = Math.max(0, Number(editingProp.totalBeds) || 0);
+    if (total > 0 && avail > total) {
+      setEditPropError("Available beds cannot exceed Total beds.");
+      return;
+    }
+    if (
+      editingProp.contactEmail?.trim() &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editingProp.contactEmail.trim())
+    ) {
+      setEditPropError("Please enter a valid contact email address.");
+      return;
+    }
+
     setSavingProp(true);
     try {
       const res = await fetch("/api/admin/moderation", {
@@ -302,30 +348,50 @@ export function AdminPortalClient({
         body: JSON.stringify({
           action: "update_property",
           propertyId: editingProp.id,
-          title: editingProp.title,
-          minRent: Number(editingProp.minRent),
-          maxRent: Number(editingProp.maxRent),
-          securityDeposit: Number(editingProp.securityDeposit),
-          availableBeds: Number(editingProp.availableBeds),
-          totalBeds: Number(editingProp.totalBeds),
+          ownerId: editingProp.ownerId,
+          title: editingProp.title.trim(),
+          description: editingProp.description.trim(),
+          localityId: editingProp.localityId,
+          addressLine: editingProp.addressLine.trim(),
+          pinCode: editingProp.pinCode.trim(),
+          minRent: minR,
+          maxRent: maxR || minR,
+          securityDeposit: Math.max(0, Number(editingProp.securityDeposit) || 0),
+          availableBeds: avail,
+          totalBeds: total,
           propertyType: editingProp.propertyType,
           genderPolicy: editingProp.genderPolicy,
+          listingBy: editingProp.listingBy,
+          furnishedStatus: editingProp.furnishedStatus,
+          electricityCharges: editingProp.electricityCharges,
+          foodIncluded: editingProp.foodIncluded,
+          foodType: editingProp.foodType,
+          mealDetails: editingProp.mealDetails,
+          curfewTime: editingProp.curfewTime,
+          visitorPolicy: editingProp.visitorPolicy,
           status: editingProp.status,
           verificationStatus: editingProp.verificationStatus,
           contactConsent: editingProp.contactConsent,
           contactPhone: editingProp.contactPhone || "",
+          whatsappNumber: editingProp.whatsappNumber || "",
+          contactEmail: editingProp.contactEmail || "",
+          amenityIds: editingProp.amenityIds,
           images: editingProp.images,
         }),
       });
       if (res.ok) {
+        const nextLocalityName =
+          localities.find((l) => l.id === editingProp.localityId)?.name ||
+          editingProp.localityName;
+        const updatedProp = { ...editingProp, localityName: nextLocalityName };
         setProperties((prev) =>
-          prev.map((p) => (p.id === editingProp.id ? editingProp : p))
+          prev.map((p) => (p.id === updatedProp.id ? updatedProp : p))
         );
-        setMsg(`Saved changes to "${editingProp.title}" and synced live site.`);
+        setMsg(`Saved changes to "${updatedProp.title}" and synced live site.`);
         setEditingProp(null);
       } else {
         const errData = await res.json().catch(() => ({}));
-        setMsg(`Error: ${errData.error || "Failed to save property changes."}`);
+        setEditPropError(errData.error || "Failed to save property changes.");
       }
     } finally {
       setSavingProp(false);
@@ -662,7 +728,10 @@ export function AdminPortalClient({
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setEditingProp(r)}
+              onClick={() => {
+                setEditPropError(null);
+                setEditingProp(r);
+              }}
             >
               Edit &amp; Photos
             </Button>
@@ -1695,169 +1764,557 @@ export function AdminPortalClient({
               </button>
             </div>
 
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#40243B]">
-                  Property Title
+            <div className="space-y-5">
+              {editPropError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                  {editPropError}
+                </div>
+              )}
+
+              {/* 1. Basic Info & Location */}
+              <div className="space-y-3 rounded-xl border border-[#E7E0D7] bg-[#FFFAF1]/60 p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#40243B]">
+                  1. Basic Info &amp; Location
+                </h3>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    Property Title *
+                  </label>
+                  <Input
+                    value={editingProp.title}
+                    onChange={(e) =>
+                      setEditingProp({ ...editingProp, title: e.target.value })
+                    }
+                    className="mt-1"
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Locality
+                    </label>
+                    <Select
+                      value={editingProp.localityId}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          localityId: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    >
+                      {localities.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      PIN Code
+                    </label>
+                    <Input
+                      maxLength={6}
+                      value={editingProp.pinCode}
+                      onChange={(e) =>
+                        setEditingProp({ ...editingProp, pinCode: e.target.value })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Full Address
+                    </label>
+                    <Input
+                      value={editingProp.addressLine}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          addressLine: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#40243B]">
+                    About / Description
+                  </label>
+                  <Textarea
+                    rows={3}
+                    value={editingProp.description}
+                    onChange={(e) =>
+                      setEditingProp({
+                        ...editingProp,
+                        description: e.target.value,
+                      })
+                    }
+                    className="mt-1"
+                  />
+                </div>
+              </div>
+
+              {/* 2. Pricing & Capacity */}
+              <div className="space-y-3 rounded-xl border border-[#E7E0D7] bg-white p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#40243B]">
+                  2. Pricing &amp; Bed Capacity
+                </h3>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Min Rent (₹)
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={editingProp.minRent}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          minRent: Number(e.target.value),
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Max Rent (₹)
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={editingProp.maxRent}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          maxRent: Number(e.target.value),
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Deposit (₹)
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={editingProp.securityDeposit}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          securityDeposit: Number(e.target.value),
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Available Beds
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={editingProp.availableBeds}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          availableBeds: Number(e.target.value),
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Total Beds
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={editingProp.totalBeds}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          totalBeds: Number(e.target.value),
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Classification, Furnishing & Moderation */}
+              <div className="space-y-3 rounded-xl border border-[#E7E0D7] bg-white p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#40243B]">
+                  3. Classification &amp; Moderation
+                </h3>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Type
+                    </label>
+                    <Select
+                      value={editingProp.propertyType}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          propertyType: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    >
+                      <option value="pg">PG</option>
+                      <option value="hostel">Hostel</option>
+                      <option value="coliving">Co-Living</option>
+                      <option value="private_room">Private Room</option>
+                      <option value="shared_apartment">Shared Flat</option>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Gender
+                    </label>
+                    <Select
+                      value={editingProp.genderPolicy}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          genderPolicy: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    >
+                      <option value="boys">Boys</option>
+                      <option value="girls">Girls</option>
+                      <option value="unisex">Unisex</option>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Furnishing
+                    </label>
+                    <Select
+                      value={editingProp.furnishedStatus}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          furnishedStatus: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    >
+                      <option value="fully_furnished">Fully Furnished</option>
+                      <option value="semi_furnished">Semi Furnished</option>
+                      <option value="unfurnished">Unfurnished</option>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Listing By
+                    </label>
+                    <Select
+                      value={editingProp.listingBy}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          listingBy: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    >
+                      <option value="owner">Direct Owner</option>
+                      <option value="operator">Managed Operator</option>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Status
+                    </label>
+                    <Select
+                      value={editingProp.status}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          status: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    >
+                      <option value="published">Published</option>
+                      <option value="pending_review">Pending Review</option>
+                      <option value="draft">Draft</option>
+                      <option value="suspended">Suspended</option>
+                      <option value="archived">Archived</option>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Verification
+                    </label>
+                    <Select
+                      value={editingProp.verificationStatus}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          verificationStatus: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    >
+                      <option value="unverified">Unverified</option>
+                      <option value="pending">Pending</option>
+                      <option value="verified">Verified</option>
+                      <option value="rejected">Rejected</option>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. Food, Electricity & House Rules */}
+              <div className="space-y-3 rounded-xl border border-[#E7E0D7] bg-white p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#40243B]">
+                  4. Food, Electricity &amp; House Rules
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="flex items-center gap-2 pt-2">
+                    <input
+                      id="edit-food-included"
+                      type="checkbox"
+                      checked={editingProp.foodIncluded}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          foodIncluded: e.target.checked,
+                        })
+                      }
+                      className="h-4 w-4 accent-[#40243B]"
+                    />
+                    <label
+                      htmlFor="edit-food-included"
+                      className="text-xs font-semibold text-[#40243B] cursor-pointer"
+                    >
+                      Meals / Food Included
+                    </label>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Food Type
+                    </label>
+                    <Select
+                      value={editingProp.foodType}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          foodType: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    >
+                      <option value="veg_only">Pure Veg Only</option>
+                      <option value="veg_nonveg">Veg &amp; Non-Veg</option>
+                      <option value="none">No Food</option>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Electricity Charges
+                    </label>
+                    <Input
+                      value={editingProp.electricityCharges}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          electricityCharges: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Meal Details
+                    </label>
+                    <Input
+                      placeholder="e.g. Breakfast & Dinner included"
+                      value={editingProp.mealDetails}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          mealDetails: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Curfew Time
+                    </label>
+                    <Input
+                      value={editingProp.curfewTime}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          curfewTime: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Visitor Policy
+                    </label>
+                    <Input
+                      value={editingProp.visitorPolicy}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          visitorPolicy: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 5. Amenities */}
+              {amenities.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-[#E7E0D7] bg-white p-4">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#40243B]">
+                    5. Amenities ({editingProp.amenityIds.length} selected)
+                  </h3>
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 max-h-36 overflow-y-auto pt-1">
+                    {amenities.map((am) => {
+                      const active = editingProp.amenityIds.includes(am.id);
+                      return (
+                        <button
+                          key={am.id}
+                          type="button"
+                          onClick={() =>
+                            setEditingProp({
+                              ...editingProp,
+                              amenityIds: active
+                                ? editingProp.amenityIds.filter((id) => id !== am.id)
+                                : [...editingProp.amenityIds, am.id],
+                            })
+                          }
+                          className={`rounded-lg border px-2.5 py-1.5 text-left text-xs font-medium transition-colors cursor-pointer ${
+                            active
+                              ? "border-[#40243B] bg-[#40243B] text-[#FFFAF1]"
+                              : "border-[#E7E0D7] bg-[#FFFAF1]/60 text-[#6A5864] hover:border-[#40243B]"
+                          }`}
+                        >
+                          {am.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* 6. Owner & Contact Details */}
+              <div className="space-y-3 rounded-xl border border-[#E7E0D7] bg-[#FFFAF1]/60 p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#40243B]">
+                  6. Owner &amp; Contact Details
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Assigned Owner Account
+                    </label>
+                    <Select
+                      value={editingProp.ownerId}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          ownerId: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    >
+                      {users.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name} ({u.role} · {u.email})
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Contact Email
+                    </label>
+                    <Input
+                      type="email"
+                      placeholder="owner@example.com"
+                      value={editingProp.contactEmail || ""}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          contactEmail: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      Contact Phone
+                    </label>
+                    <Input
+                      placeholder="+91 9876543210"
+                      value={editingProp.contactPhone || ""}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          contactPhone: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#40243B]">
+                      WhatsApp Number
+                    </label>
+                    <Input
+                      placeholder="+91 9876543210"
+                      value={editingProp.whatsappNumber || ""}
+                      onChange={(e) =>
+                        setEditingProp({
+                          ...editingProp,
+                          whatsappNumber: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 text-xs font-semibold text-[#40243B] cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={editingProp.contactConsent}
+                    onChange={(e) =>
+                      setEditingProp({
+                        ...editingProp,
+                        contactConsent: e.target.checked,
+                      })
+                    }
+                    className="h-4 w-4 accent-[#126859]"
+                  />
+                  Show direct phone &amp; WhatsApp publicly on listing (Owner Contact Consent)
                 </label>
-                <Input
-                  value={editingProp.title}
-                  onChange={(e) =>
-                    setEditingProp({ ...editingProp, title: e.target.value })
-                  }
-                  className="mt-1"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#40243B]">
-                    Min Rent (₹)
-                  </label>
-                  <Input
-                    type="number"
-                    value={editingProp.minRent}
-                    onChange={(e) =>
-                      setEditingProp({
-                        ...editingProp,
-                        minRent: Number(e.target.value),
-                      })
-                    }
-                    className="mt-1"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#40243B]">
-                    Deposit (₹)
-                  </label>
-                  <Input
-                    type="number"
-                    value={editingProp.securityDeposit}
-                    onChange={(e) =>
-                      setEditingProp({
-                        ...editingProp,
-                        securityDeposit: Number(e.target.value),
-                      })
-                    }
-                    className="mt-1"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#40243B]">
-                    Available Beds
-                  </label>
-                  <Input
-                    type="number"
-                    value={editingProp.availableBeds}
-                    onChange={(e) =>
-                      setEditingProp({
-                        ...editingProp,
-                        availableBeds: Number(e.target.value),
-                      })
-                    }
-                    className="mt-1"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#40243B]">
-                    Total Beds
-                  </label>
-                  <Input
-                    type="number"
-                    value={editingProp.totalBeds}
-                    onChange={(e) =>
-                      setEditingProp({
-                        ...editingProp,
-                        totalBeds: Number(e.target.value),
-                      })
-                    }
-                    className="mt-1"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#40243B]">
-                    Type
-                  </label>
-                  <Select
-                    value={editingProp.propertyType}
-                    onChange={(e) =>
-                      setEditingProp({
-                        ...editingProp,
-                        propertyType: e.target.value,
-                      })
-                    }
-                    className="mt-1"
-                  >
-                    <option value="pg">PG</option>
-                    <option value="hostel">Hostel</option>
-                    <option value="coliving">Co-Living</option>
-                    <option value="private_room">Private Room</option>
-                    <option value="shared_apartment">Shared Flat</option>
-                  </Select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#40243B]">
-                    Gender
-                  </label>
-                  <Select
-                    value={editingProp.genderPolicy}
-                    onChange={(e) =>
-                      setEditingProp({
-                        ...editingProp,
-                        genderPolicy: e.target.value,
-                      })
-                    }
-                    className="mt-1"
-                  >
-                    <option value="boys">Boys</option>
-                    <option value="girls">Girls</option>
-                    <option value="unisex">Unisex</option>
-                  </Select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#40243B]">
-                    Status
-                  </label>
-                  <Select
-                    value={editingProp.status}
-                    onChange={(e) =>
-                      setEditingProp({
-                        ...editingProp,
-                        status: e.target.value,
-                      })
-                    }
-                    className="mt-1"
-                  >
-                    <option value="published">Published</option>
-                    <option value="pending_review">Pending Review</option>
-                    <option value="draft">Draft</option>
-                    <option value="suspended">Suspended</option>
-                    <option value="archived">Archived</option>
-                  </Select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#40243B]">
-                    Verification
-                  </label>
-                  <Select
-                    value={editingProp.verificationStatus}
-                    onChange={(e) =>
-                      setEditingProp({
-                        ...editingProp,
-                        verificationStatus: e.target.value,
-                      })
-                    }
-                    className="mt-1"
-                  >
-                    <option value="unverified">Unverified</option>
-                    <option value="pending">Pending</option>
-                    <option value="verified">Verified</option>
-                    <option value="rejected">Rejected</option>
-                  </Select>
-                </div>
               </div>
 
               <PropertyPhotoManager
@@ -1867,7 +2324,7 @@ export function AdminPortalClient({
                 }
               />
 
-              <div className="flex justify-end gap-2 border-t border-[#E7E0D7] pt-3">
+              <div className="flex flex-col-reverse gap-2 border-t border-[#E7E0D7] pt-3 sm:flex-row sm:justify-end">
                 <Button
                   type="button"
                   variant="outline"

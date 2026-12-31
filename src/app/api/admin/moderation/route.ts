@@ -161,7 +161,12 @@ export async function PATCH(req: NextRequest) {
       }
       const {
         propertyId,
+        ownerId,
         title,
+        description,
+        localityId,
+        addressLine,
+        pinCode,
         minRent,
         maxRent,
         securityDeposit,
@@ -169,10 +174,21 @@ export async function PATCH(req: NextRequest) {
         totalBeds,
         propertyType,
         genderPolicy,
+        listingBy,
+        furnishedStatus,
+        electricityCharges,
+        foodIncluded,
+        foodType,
+        mealDetails,
+        curfewTime,
+        visitorPolicy,
         status,
         verificationStatus,
         contactConsent,
         contactPhone,
+        whatsappNumber,
+        contactEmail,
+        amenityIds,
         images,
       } = body;
       if (!propertyId) {
@@ -194,6 +210,29 @@ export async function PATCH(req: NextRequest) {
       if (typeof title === "string" && title.trim().length >= 3) {
         updates.title = title.trim();
       }
+      if (typeof description === "string" && description.trim().length >= 10) {
+        updates.description = description.trim();
+      }
+      if (typeof localityId === "string" && localityId.trim().length > 0) {
+        const locCheck = await db
+          .select({ id: schema.localities.id })
+          .from(schema.localities)
+          .where(eq(schema.localities.id, localityId.trim()))
+          .limit(1);
+        if (locCheck.length === 0) {
+          return NextResponse.json({ error: "Invalid locality selected" }, { status: 400 });
+        }
+        updates.localityId = localityId.trim();
+      }
+      if (typeof addressLine === "string" && addressLine.trim().length >= 3) {
+        updates.addressLine = addressLine.trim();
+      }
+      if (typeof pinCode === "string" && pinCode.trim().length > 0) {
+        if (!/^\d{6}$/.test(pinCode.trim())) {
+          return NextResponse.json({ error: "PIN code must be 6 digits" }, { status: 400 });
+        }
+        updates.pinCode = pinCode.trim();
+      }
       if (typeof minRent === "number" && minRent >= 0) {
         updates.minRent = minRent;
       }
@@ -203,11 +242,18 @@ export async function PATCH(req: NextRequest) {
       if (typeof securityDeposit === "number" && securityDeposit >= 0) {
         updates.securityDeposit = securityDeposit;
       }
-      if (typeof availableBeds === "number" && availableBeds >= 0) {
-        updates.availableBeds = availableBeds;
-      }
       if (typeof totalBeds === "number" && totalBeds >= 0) {
         updates.totalBeds = totalBeds;
+      }
+      if (typeof availableBeds === "number" && availableBeds >= 0) {
+        const cap = updates.totalBeds ?? existing[0].totalBeds;
+        if (cap > 0 && availableBeds > cap) {
+          return NextResponse.json(
+            { error: "Available beds cannot exceed total beds" },
+            { status: 400 }
+          );
+        }
+        updates.availableBeds = availableBeds;
       }
       if (
         typeof propertyType === "string" &&
@@ -220,6 +266,33 @@ export async function PATCH(req: NextRequest) {
         ["boys", "girls", "unisex"].includes(genderPolicy)
       ) {
         updates.genderPolicy = genderPolicy;
+      }
+      if (typeof listingBy === "string" && ["owner", "operator"].includes(listingBy)) {
+        updates.listingBy = listingBy;
+      }
+      if (
+        typeof furnishedStatus === "string" &&
+        ["fully_furnished", "semi_furnished", "unfurnished"].includes(furnishedStatus)
+      ) {
+        updates.furnishedStatus = furnishedStatus;
+      }
+      if (typeof electricityCharges === "string") {
+        updates.electricityCharges = electricityCharges.trim() || "Extra as per meter";
+      }
+      if (typeof foodIncluded === "boolean") {
+        updates.foodIncluded = foodIncluded;
+      }
+      if (typeof foodType === "string" && ["veg_only", "veg_nonveg", "none"].includes(foodType)) {
+        updates.foodType = foodType;
+      }
+      if (typeof mealDetails === "string") {
+        updates.mealDetails = mealDetails.trim() || null;
+      }
+      if (typeof curfewTime === "string") {
+        updates.curfewTime = curfewTime.trim() || "No curfew";
+      }
+      if (typeof visitorPolicy === "string") {
+        updates.visitorPolicy = visitorPolicy.trim() || "Confirm with owner";
       }
       if (
         typeof status === "string" &&
@@ -239,6 +312,27 @@ export async function PATCH(req: NextRequest) {
       if (typeof contactPhone === "string") {
         updates.contactPhone = contactPhone.trim() || null;
       }
+      if (typeof whatsappNumber === "string") {
+        updates.whatsappNumber = whatsappNumber.trim() || null;
+      }
+      if (typeof contactEmail === "string") {
+        const trimmedEmail = contactEmail.trim();
+        if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+          return NextResponse.json({ error: "Invalid contact email format" }, { status: 400 });
+        }
+        updates.contactEmail = trimmedEmail || null;
+      }
+      if (typeof ownerId === "string" && ownerId.trim().length > 0 && ownerId !== existing[0].ownerId) {
+        const ownerCheck = await db
+          .select({ id: schema.users.id })
+          .from(schema.users)
+          .where(eq(schema.users.id, ownerId.trim()))
+          .limit(1);
+        if (ownerCheck.length === 0) {
+          return NextResponse.json({ error: "Selected owner user not found" }, { status: 404 });
+        }
+        updates.ownerId = ownerId.trim();
+      }
       if (Array.isArray(images)) {
         const cleanImgs = images
           .filter(
@@ -256,6 +350,28 @@ export async function PATCH(req: NextRequest) {
         .update(schema.properties)
         .set(updates)
         .where(eq(schema.properties.id, propertyId));
+
+      if (updates.ownerId) {
+        await db
+          .update(schema.inquiries)
+          .set({ recipientId: updates.ownerId })
+          .where(eq(schema.inquiries.propertyId, propertyId));
+      }
+
+      if (Array.isArray(amenityIds)) {
+        const validIds = amenityIds.filter(
+          (id: unknown): id is string => typeof id === "string" && id.trim().length > 0
+        );
+        await db
+          .delete(schema.propertyAmenities)
+          .where(eq(schema.propertyAmenities.propertyId, propertyId));
+        if (validIds.length > 0) {
+          await db
+            .insert(schema.propertyAmenities)
+            .values(validIds.map((amenityId) => ({ propertyId, amenityId })))
+            .onConflictDoNothing();
+        }
+      }
 
       await db.insert(schema.auditLogs).values({
         id: newId("aud"),

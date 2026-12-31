@@ -35,6 +35,7 @@ export default async function AdminPage() {
   if (sb) {
     const [
       propRes,
+      propAmRes,
       userRes,
       repRes,
       placeRes,
@@ -49,10 +50,11 @@ export default async function AdminPage() {
       sb
         .from("properties")
         .select(
-          "id, title, slug, locality_id, property_type, gender_policy, pin_code, min_rent, max_rent, security_deposit, available_beds, total_beds, contact_consent, contact_phone, images, status, verification_status, is_demo"
+          "id, owner_id, title, slug, description, locality_id, address_line, property_type, gender_policy, listing_by, pin_code, min_rent, max_rent, security_deposit, available_beds, total_beds, electricity_charges, food_included, food_type, meal_details, furnished_status, curfew_time, visitor_policy, contact_consent, contact_phone, whatsapp_number, contact_email, images, status, verification_status, is_demo"
         )
         .order("updated_at", { ascending: false })
         .limit(600),
+      sb.from("property_amenities").select("property_id, amenity_id"),
       sb
         .from("users")
         .select("id, email, name, role, is_active, verification_status, suspended_reason")
@@ -90,6 +92,14 @@ export default async function AdminPage() {
       sb.from("amenities").select("id, name").order("name", { ascending: true }),
     ]);
 
+    const propAmenityMap = new Map<string, string[]>();
+    for (const pa of propAmRes.data || []) {
+      const pid = String((pa as Record<string, unknown>).property_id);
+      const aid = String((pa as Record<string, unknown>).amenity_id);
+      const list = propAmenityMap.get(pid) || [];
+      list.push(aid);
+      propAmenityMap.set(pid, list);
+    }
     const propMap = new Map(
       (propRes.data || []).map((p) => [
         String((p as Record<string, unknown>).id),
@@ -110,21 +120,37 @@ export default async function AdminPage() {
       <AdminPortalClient
         initialProperties={(propRes.data || []).map((p) => {
           const r = p as Record<string, unknown>;
+          const id = String(r.id);
           return {
-            id: String(r.id),
+            id,
+            ownerId: String(r.owner_id ?? ""),
             title: String(r.title),
             slug: String(r.slug),
+            description: String(r.description ?? ""),
+            localityId: String(r.locality_id ?? ""),
             localityName: locMap.get(String(r.locality_id)) || "Ahmedabad",
+            addressLine: String(r.address_line ?? ""),
             propertyType: String(r.property_type),
             genderPolicy: String(r.gender_policy),
+            listingBy: String(r.listing_by ?? "owner"),
             pinCode: String(r.pin_code ?? ""),
             minRent: Number(r.min_rent ?? 0),
             maxRent: Number(r.max_rent ?? 0),
             securityDeposit: Number(r.security_deposit ?? 0),
             availableBeds: Number(r.available_beds ?? 0),
             totalBeds: Number(r.total_beds ?? 0),
+            electricityCharges: String(r.electricity_charges ?? "Extra as per meter"),
+            foodIncluded: Boolean(r.food_included),
+            foodType: String(r.food_type ?? "veg_only"),
+            mealDetails: (r.meal_details as string | null) ?? "",
+            furnishedStatus: String(r.furnished_status ?? "fully_furnished"),
+            curfewTime: String(r.curfew_time ?? "No curfew"),
+            visitorPolicy: String(r.visitor_policy ?? "Daytime visitors allowed in common area"),
             contactConsent: Boolean(r.contact_consent),
             contactPhone: (r.contact_phone as string | null) ?? null,
+            whatsappNumber: (r.whatsapp_number as string | null) ?? null,
+            contactEmail: (r.contact_email as string | null) ?? null,
+            amenityIds: propAmenityMap.get(id) || [],
             images: parseImages(r.images as string | null),
             status: String(r.status),
             verificationStatus: String(r.verification_status),
@@ -225,6 +251,7 @@ export default async function AdminPage() {
   const db = await getDb();
   const [
     properties,
+    propAmenitiesRows,
     usersList,
     reports,
     placements,
@@ -237,6 +264,7 @@ export default async function AdminPage() {
     amenityRows,
   ] = await Promise.all([
     db.select().from(schema.properties).orderBy(desc(schema.properties.updatedAt)),
+    db.select().from(schema.propertyAmenities),
     db
       .select({
         id: schema.users.id,
@@ -260,6 +288,12 @@ export default async function AdminPage() {
     db.select({ id: schema.amenities.id, name: schema.amenities.name }).from(schema.amenities),
   ]);
 
+  const propAmenityMap = new Map<string, string[]>();
+  for (const pa of propAmenitiesRows) {
+    const list = propAmenityMap.get(pa.propertyId) || [];
+    list.push(pa.amenityId);
+    propAmenityMap.set(pa.propertyId, list);
+  }
   const propMap = new Map(properties.map((p) => [p.id, { title: p.title, slug: p.slug }]));
   const locMap = new Map(localityRows.map((l) => [l.id, l.name]));
   const settingMap = new Map(settings.map((s) => [s.key, s.value]));
@@ -268,19 +302,34 @@ export default async function AdminPage() {
     <AdminPortalClient
       initialProperties={properties.map((p) => ({
         id: p.id,
+        ownerId: p.ownerId,
         title: p.title,
         slug: p.slug,
+        description: p.description,
+        localityId: p.localityId,
         localityName: locMap.get(p.localityId) || "Ahmedabad",
+        addressLine: p.addressLine,
         propertyType: p.propertyType,
         genderPolicy: p.genderPolicy,
+        listingBy: p.listingBy,
         pinCode: p.pinCode,
         minRent: p.minRent,
         maxRent: p.maxRent,
         securityDeposit: p.securityDeposit,
         availableBeds: p.availableBeds,
         totalBeds: p.totalBeds,
+        electricityCharges: p.electricityCharges || "Extra as per meter",
+        foodIncluded: p.foodIncluded,
+        foodType: p.foodType || "veg_only",
+        mealDetails: p.mealDetails || "",
+        furnishedStatus: p.furnishedStatus,
+        curfewTime: p.curfewTime || "No curfew",
+        visitorPolicy: p.visitorPolicy || "Daytime visitors allowed in common area",
         contactConsent: p.contactConsent,
         contactPhone: p.contactPhone,
+        whatsappNumber: p.whatsappNumber,
+        contactEmail: p.contactEmail,
+        amenityIds: propAmenityMap.get(p.id) || [],
         images: parseImages(p.images),
         status: p.status,
         verificationStatus: p.verificationStatus,
