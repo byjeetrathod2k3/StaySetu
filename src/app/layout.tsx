@@ -109,22 +109,26 @@ export default async function RootLayout({
     },
   };
 
+  const gaMeasurementId =
+    process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() || "G-229CNGZ95M";
+  const gtmId = process.env.NEXT_PUBLIC_GTM_ID?.trim() || "GTM-TNV7ZJB6";
+
   return (
     <html
       lang="en"
       className={`${plusJakarta.variable} ${manrope.variable} ${jetbrainsMono.variable}`}
     >
       <head>
-        {/* eslint-disable-next-line @next/next/next-script-for-ga */}
         <script
           async
-          src="https://www.googletagmanager.com/gtm.js?id=GTM-TNV7ZJB6"
+          src={`https://www.googletagmanager.com/gtm.js?id=${gtmId}`}
         />
         <script
           dangerouslySetInnerHTML={{
             __html: `window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());`,
+gtag('js', new Date());
+gtag('config', '${gaMeasurementId}');`,
           }}
         />
       </head>
