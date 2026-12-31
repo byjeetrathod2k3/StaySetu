@@ -7,16 +7,20 @@ import {
   Activity,
   BarChart3,
   Building2,
+  Calendar,
   Command,
   ExternalLink,
+  Eye,
   FileText,
   Flag,
   LayoutDashboard,
   LogOut,
+  Mail,
   Megaphone,
   MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
+  Phone,
   Plus,
   ShieldAlert,
   ShieldCheck,
@@ -105,12 +109,27 @@ interface RedirectItem {
   isActive: boolean;
 }
 
+interface AdminInquiry {
+  id: string;
+  propertyId: string;
+  propertyTitle: string;
+  propertySlug: string;
+  senderName: string;
+  senderEmailMasked: string;
+  senderPhoneMasked: string | null;
+  moveInDate: string | null;
+  message: string;
+  status: string;
+  createdAt: string;
+}
+
 type AdminSection =
   | "overview"
   | "properties"
   | "outreach"
   | "users"
   | "reports"
+  | "inquiries"
   | "imports"
   | "seo"
   | "ads"
@@ -127,6 +146,7 @@ export function AdminPortalClient({
   initialGlobalAds,
   initialPublisherId,
   inquiriesCount,
+  initialInquiries = [],
   analyticsCount,
   localities = [],
   amenities = [],
@@ -140,6 +160,7 @@ export function AdminPortalClient({
   initialGlobalAds: boolean;
   initialPublisherId: string;
   inquiriesCount: number;
+  initialInquiries?: AdminInquiry[];
   analyticsCount: number;
   localities?: { id: string; name: string }[];
   amenities?: { id: string; name: string }[];
@@ -156,6 +177,13 @@ export function AdminPortalClient({
   const [placements, setPlacements] = useState(initialPlacements);
   const [auditLogs] = useState(initialAuditLogs);
   const [redirects, setRedirects] = useState(initialRedirects);
+  const [inquiries, setInquiries] = useState<AdminInquiry[]>(initialInquiries);
+  const [inqQuery, setInqQuery] = useState("");
+  const [inqStatusFilter, setInqStatusFilter] = useState("all");
+  const [revealedPii, setRevealedPii] = useState<
+    Record<string, { senderEmail: string; senderPhone: string | null }>
+  >({});
+  const [revealingId, setRevealingId] = useState<string | null>(null);
   const [globalAds, setGlobalAds] = useState(initialGlobalAds);
   const [publisherId, setPublisherId] = useState(initialPublisherId);
   const [msg, setMsg] = useState<string | null>(null);
@@ -506,6 +534,7 @@ export function AdminPortalClient({
     { id: "outreach", label: "Owner Outreach (WhatsApp)", icon: MessageCircle },
     { id: "users", label: "Users & Roles", icon: Users },
     { id: "reports", label: "Reports & Complaints", icon: Flag },
+    { id: "inquiries", label: "Inquiries", icon: Mail },
     { id: "imports", label: "Data Imports", icon: Upload },
     { id: "seo", label: "Content & SEO", icon: FileText },
     { id: "ads", label: "Advertisements", icon: Megaphone },
@@ -923,10 +952,14 @@ export function AdminPortalClient({
                     {reports.filter((r) => r.status === "open").length}
                   </div>
                 </div>
-                <div className="rounded-xl border border-[#E7E0D7] bg-white p-4">
+                <button
+                  type="button"
+                  onClick={() => setSection("inquiries")}
+                  className="rounded-xl border border-[#E7E0D7] bg-white p-4 text-left transition-colors hover:border-[#40243B] cursor-pointer"
+                >
                   <div className="text-xs text-[#6A5864]">Inquiries</div>
                   <div className="mt-1 text-2xl font-bold text-[#40243B]">{inquiriesCount}</div>
-                </div>
+                </button>
                 <div className="rounded-xl border border-[#E7E0D7] bg-white p-4">
                   <div className="text-xs text-[#6A5864]">Tracked Events</div>
                   <div className="mt-1 text-2xl font-bold text-[#40243B]">{analyticsCount}</div>
@@ -1066,6 +1099,196 @@ export function AdminPortalClient({
                   </div>
                 ))
               )}
+            </div>
+          )}
+
+          {/* Inquiries */}
+          {section === "inquiries" && (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-[#b6ded6] bg-[#eef7f5] px-4 py-3 text-xs text-[#126859]">
+                <strong>DPDP Act 2023 Data Minimization:</strong> Contact details are masked by default. Clicking{" "}
+                <strong>Reveal Contact</strong> logs an audit entry in <em>Audit Logs</em> for moderation &amp; support accountability.
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <Input
+                  placeholder="Search by property, sender, or message..."
+                  value={inqQuery}
+                  onChange={(e) => setInqQuery(e.target.value)}
+                  className="h-9 sm:max-w-sm text-xs"
+                />
+                <Select
+                  aria-label="Filter inquiries by status"
+                  value={inqStatusFilter}
+                  onChange={(e) => setInqStatusFilter(e.target.value)}
+                  className="h-9 w-full sm:w-44 text-xs"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="new">New</option>
+                  <option value="replied">Replied</option>
+                  <option value="visit_scheduled">Visit Scheduled</option>
+                  <option value="closed">Closed</option>
+                </Select>
+              </div>
+
+              {(() => {
+                const q = inqQuery.trim().toLowerCase();
+                const filteredInq = inquiries.filter((iq) => {
+                  if (inqStatusFilter !== "all" && iq.status !== inqStatusFilter) return false;
+                  if (!q) return true;
+                  return (
+                    iq.propertyTitle.toLowerCase().includes(q) ||
+                    iq.senderName.toLowerCase().includes(q) ||
+                    iq.message.toLowerCase().includes(q)
+                  );
+                });
+
+                if (filteredInq.length === 0) {
+                  return <p className="text-sm text-[#6A5864]">No inquiries matching your filter.</p>;
+                }
+
+                return (
+                  <div className="space-y-3">
+                    {filteredInq.map((iq) => {
+                      const pii = revealedPii[iq.id];
+                      return (
+                        <div
+                          key={iq.id}
+                          className="rounded-xl border border-[#E7E0D7] bg-white p-4 space-y-3"
+                        >
+                          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-bold text-sm text-[#40243B]">
+                                  {iq.senderName}
+                                </span>
+                                <Badge variant={iq.status === "new" ? "demo" : "verified"}>
+                                  {iq.status.replace("_", " ")}
+                                </Badge>
+                                <span className="text-xs text-[#6A5864]">
+                                  {formatDateShort(iq.createdAt)}
+                                </span>
+                              </div>
+                              <div className="mt-1 text-xs text-[#6A5864]">
+                                Property:{" "}
+                                {iq.propertySlug ? (
+                                  <Link
+                                    href={`/property/${iq.propertySlug}`}
+                                    target="_blank"
+                                    className="font-semibold text-[#40243B] hover:text-[#AE432E] hover:underline"
+                                  >
+                                    {iq.propertyTitle}
+                                  </Link>
+                                ) : (
+                                  <span className="font-semibold text-[#40243B]">
+                                    {iq.propertyTitle}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              {!pii && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={revealingId === iq.id}
+                                  onClick={async () => {
+                                    setRevealingId(iq.id);
+                                    try {
+                                      const res = await fetch("/api/admin/inquiries", {
+                                        method: "POST",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({
+                                          action: "reveal_pii",
+                                          inquiryId: iq.id,
+                                          reason: "Admin Console inquiry review",
+                                        }),
+                                      });
+                                      const d = await res.json();
+                                      if (res.ok) {
+                                        setRevealedPii((prev) => ({
+                                          ...prev,
+                                          [iq.id]: {
+                                            senderEmail: d.senderEmail,
+                                            senderPhone: d.senderPhone,
+                                          },
+                                        }));
+                                      } else {
+                                        setMsg(d.error || "Could not reveal contact");
+                                      }
+                                    } finally {
+                                      setRevealingId(null);
+                                    }
+                                  }}
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                  {revealingId === iq.id ? "Revealing..." : "Reveal Contact"}
+                                </Button>
+                              )}
+
+                              <Select
+                                aria-label="Update inquiry status"
+                                value={iq.status}
+                                onChange={async (e) => {
+                                  const nextStatus = e.target.value;
+                                  const res = await fetch("/api/admin/inquiries", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({
+                                      action: "update_status",
+                                      inquiryId: iq.id,
+                                      status: nextStatus,
+                                    }),
+                                  });
+                                  if (res.ok) {
+                                    setInquiries((prev) =>
+                                      prev.map((row) =>
+                                        row.id === iq.id ? { ...row, status: nextStatus } : row
+                                      )
+                                    );
+                                    setMsg(`Inquiry status updated to ${nextStatus}`);
+                                  }
+                                }}
+                                className="h-8 w-36 text-xs"
+                              >
+                                <option value="new">New</option>
+                                <option value="replied">Replied</option>
+                                <option value="visit_scheduled">Visit Scheduled</option>
+                                <option value="closed">Closed</option>
+                              </Select>
+                            </div>
+                          </div>
+
+                          <p className="rounded-lg bg-[#FFFAF1] p-3 text-xs leading-relaxed text-[#162B2B]">
+                            {iq.message}
+                          </p>
+
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6A5864]">
+                            <span className="inline-flex items-center gap-1">
+                              <Mail className="h-3.5 w-3.5 text-[#40243B]" />
+                              {pii ? pii.senderEmail : iq.senderEmailMasked}
+                            </span>
+                            {(pii?.senderPhone || iq.senderPhoneMasked) && (
+                              <span className="inline-flex items-center gap-1">
+                                <Phone className="h-3.5 w-3.5 text-[#126859]" />
+                                {pii ? pii.senderPhone : iq.senderPhoneMasked}
+                              </span>
+                            )}
+                            {iq.moveInDate && (
+                              <span className="inline-flex items-center gap-1">
+                                <Calendar className="h-3.5 w-3.5 text-[#AE432E]" />
+                                Move-in: {iq.moveInDate}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
           )}
 

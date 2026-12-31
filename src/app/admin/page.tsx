@@ -7,6 +7,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { getCurrentUser } from "@/lib/auth";
 import { isAdminRole } from "@/lib/rbac";
 import { AdminPortalClient } from "@/components/admin/AdminPortalClient";
+import { maskEmail, maskPhone } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -76,12 +77,28 @@ export default async function AdminPage() {
         .select("id, source_path, target_path, status_code, is_active")
         .order("created_at", { ascending: false })
         .limit(200),
-      sb.from("inquiries").select("id", { count: "exact", head: true }),
+      sb
+        .from("inquiries")
+        .select(
+          "id, property_id, sender_name, sender_email, sender_phone, move_in_date, message, status, created_at",
+          { count: "exact" }
+        )
+        .order("created_at", { ascending: false })
+        .limit(200),
       sb.from("analytics_events").select("id", { count: "exact", head: true }),
       sb.from("localities").select("id, name").order("name", { ascending: true }),
       sb.from("amenities").select("id, name").order("name", { ascending: true }),
     ]);
 
+    const propMap = new Map(
+      (propRes.data || []).map((p) => [
+        String((p as Record<string, unknown>).id),
+        {
+          title: String((p as Record<string, unknown>).title),
+          slug: String((p as Record<string, unknown>).slug),
+        },
+      ])
+    );
     const locMap = new Map(
       (locRes.data || []).map((l) => [String(l.id), String(l.name)])
     );
@@ -175,6 +192,23 @@ export default async function AdminPage() {
         initialGlobalAds={settingMap.get("ads_global_enabled") === "true"}
         initialPublisherId={settingMap.get("adsense_publisher_id") || ""}
         inquiriesCount={inqRes.count ?? 0}
+        initialInquiries={(inqRes.data || []).map((iq) => {
+          const r = iq as Record<string, unknown>;
+          const prop = propMap.get(String(r.property_id));
+          return {
+            id: String(r.id),
+            propertyId: String(r.property_id),
+            propertyTitle: prop?.title || "Listing",
+            propertySlug: prop?.slug || "",
+            senderName: String(r.sender_name),
+            senderEmailMasked: maskEmail(String(r.sender_email ?? "")),
+            senderPhoneMasked: maskPhone(r.sender_phone as string | null),
+            moveInDate: (r.move_in_date as string | null) ?? null,
+            message: String(r.message),
+            status: String(r.status),
+            createdAt: String(r.created_at),
+          };
+        })}
         analyticsCount={anaRes.count ?? 0}
         localities={(locRes.data || []).map((l) => ({
           id: String(l.id),
@@ -220,12 +254,13 @@ export default async function AdminPage() {
     db.select().from(schema.platformSettings),
     db.select().from(schema.auditLogs).orderBy(desc(schema.auditLogs.createdAt)).limit(60),
     db.select().from(schema.seoRedirects).orderBy(desc(schema.seoRedirects.createdAt)),
-    db.select({ id: schema.inquiries.id }).from(schema.inquiries),
+    db.select().from(schema.inquiries).orderBy(desc(schema.inquiries.createdAt)).limit(200),
     db.select({ id: schema.analyticsEvents.id }).from(schema.analyticsEvents),
     db.select({ id: schema.localities.id, name: schema.localities.name }).from(schema.localities),
     db.select({ id: schema.amenities.id, name: schema.amenities.name }).from(schema.amenities),
   ]);
 
+  const propMap = new Map(properties.map((p) => [p.id, { title: p.title, slug: p.slug }]));
   const locMap = new Map(localityRows.map((l) => [l.id, l.name]));
   const settingMap = new Map(settings.map((s) => [s.key, s.value]));
 
@@ -289,6 +324,22 @@ export default async function AdminPage() {
       initialGlobalAds={settingMap.get("ads_global_enabled") === "true"}
       initialPublisherId={settingMap.get("adsense_publisher_id") || ""}
       inquiriesCount={inquiriesRows.length}
+      initialInquiries={inquiriesRows.map((iq) => {
+        const prop = iq.propertyId ? propMap.get(iq.propertyId) : undefined;
+        return {
+          id: iq.id,
+          propertyId: iq.propertyId ?? "",
+          propertyTitle: prop?.title || "Listing",
+          propertySlug: prop?.slug || "",
+          senderName: iq.senderName,
+          senderEmailMasked: maskEmail(iq.senderEmail),
+          senderPhoneMasked: maskPhone(iq.senderPhone),
+          moveInDate: iq.moveInDate,
+          message: iq.message,
+          status: iq.status,
+          createdAt: iq.createdAt.toISOString(),
+        };
+      })}
       analyticsCount={analyticsRows.length}
       localities={localityRows}
       amenities={amenityRows}
