@@ -22,6 +22,7 @@ const verifySchema = z.object({
   token: z.string().trim().min(16).max(128),
   phone: z.string().trim().min(10).max(20),
   ownerName: z.string().trim().min(2).max(80).optional(),
+  next: z.string().trim().max(200).optional(),
 });
 
 function parseImageCount(raw: string | null | undefined): number {
@@ -297,6 +298,12 @@ export async function POST(req: NextRequest) {
           updatedAt: now,
         })
         .where(inArray(schema.properties.id, propertyIdsToClaim));
+
+      // Transfer any existing inquiries on claimed properties so the owner sees all leads immediately
+      await db
+        .update(schema.inquiries)
+        .set({ recipientId: ownerUser.id })
+        .where(inArray(schema.inquiries.propertyId, propertyIdsToClaim));
     }
 
     await db
@@ -323,10 +330,16 @@ export async function POST(req: NextRequest) {
       }),
     });
 
+    const rawNext = parsed.data.next?.trim() || "";
+    const safeNext =
+      rawNext.startsWith("/owner") && !rawNext.startsWith("//")
+        ? rawNext
+        : `/owner?claimed=${encodeURIComponent(tok.propertyId)}&tab=photos`;
+
     return NextResponse.json({
       ok: true,
       claimedCount: propertyIdsToClaim.length,
-      redirectTo: `/owner?claimed=${encodeURIComponent(tok.propertyId)}&tab=photos`,
+      redirectTo: safeNext,
     });
   } catch (err) {
     console.error("Claim verify error:", err);

@@ -192,6 +192,7 @@ export function AdminPortalClient({
     pgTitle: string;
     ownerName: string;
     ownerPhoneMasked: string;
+    isMagicLink?: boolean;
     lang: "en" | "hinglish" | "gu" | "hi";
     portalUrl: string;
     message: string;
@@ -1126,25 +1127,42 @@ export function AdminPortalClient({
                 <strong>Reveal Contact</strong> logs an audit entry in <em>Audit Logs</em> for moderation &amp; support accountability.
               </div>
 
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <Input
                   placeholder="Search by property, sender, or message..."
                   value={inqQuery}
                   onChange={(e) => setInqQuery(e.target.value)}
                   className="h-9 sm:max-w-sm text-xs"
                 />
-                <Select
-                  aria-label="Filter inquiries by status"
-                  value={inqStatusFilter}
-                  onChange={(e) => setInqStatusFilter(e.target.value)}
-                  className="h-9 w-full sm:w-44 text-xs"
-                >
-                  <option value="all">All Statuses</option>
-                  <option value="new">New</option>
-                  <option value="replied">Replied</option>
-                  <option value="visit_scheduled">Visit Scheduled</option>
-                  <option value="closed">Closed</option>
-                </Select>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select
+                    aria-label="Filter inquiries by status"
+                    value={inqStatusFilter}
+                    onChange={(e) => setInqStatusFilter(e.target.value)}
+                    className="h-9 w-full sm:w-44 text-xs"
+                  >
+                    <option value="all">All Statuses ({inquiries.length})</option>
+                    <option value="new">New ({inquiries.filter((i) => i.status === "new").length})</option>
+                    <option value="replied">Replied ({inquiries.filter((i) => i.status === "replied").length})</option>
+                    <option value="visit_scheduled">
+                      Visit Scheduled ({inquiries.filter((i) => i.status === "visit_scheduled").length})
+                    </option>
+                    <option value="closed">Closed ({inquiries.filter((i) => i.status === "closed").length})</option>
+                  </Select>
+                  {(inqQuery || inqStatusFilter !== "all") && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setInqQuery("");
+                        setInqStatusFilter("all");
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
               </div>
 
               {(() => {
@@ -1353,10 +1371,17 @@ export function AdminPortalClient({
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-                          <MessageCircle className="h-3 w-3" />
-                          Forward Lead to Registered Owner
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                            <MessageCircle className="h-3 w-3" />
+                            Forward Lead to Owner
+                          </span>
+                          <span className="inline-flex items-center rounded-full bg-[#DCE78A] px-2.5 py-0.5 text-[11px] font-bold text-[#40243B]">
+                            {waModal.isMagicLink
+                              ? "1-Tap Magic Claim Link"
+                              : "Login-Protected Portal Link"}
+                          </span>
+                        </div>
                         <h3
                           id="wa-inquiry-modal-title"
                           className="mt-2 text-lg font-bold text-[#40243B]"

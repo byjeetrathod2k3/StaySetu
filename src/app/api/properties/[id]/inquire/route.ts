@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { checkRateLimit, getCurrentUser } from "@/lib/auth";
 import { newId } from "@/lib/crypto";
+import { normalizeIndianPhone } from "@/lib/phone";
 
 const inquirySchema = z.object({
   senderName: z.string().trim().min(2).max(80),
@@ -37,6 +38,40 @@ export async function POST(
       );
     }
 
+    let normalizedPhone: string | null = null;
+    if (parsed.data.senderPhone && parsed.data.senderPhone.trim().length > 0) {
+      normalizedPhone = normalizeIndianPhone(parsed.data.senderPhone);
+      if (!normalizedPhone) {
+        return NextResponse.json(
+          { error: "Please enter a valid 10-digit Indian mobile number." },
+          { status: 400 }
+        );
+      }
+    }
+
+    let validatedMoveIn: string | null = null;
+    if (parsed.data.moveInDate && parsed.data.moveInDate.trim().length > 0) {
+      const rawDate = parsed.data.moveInDate.trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+        return NextResponse.json(
+          { error: "Move-in date must be in YYYY-MM-DD format." },
+          { status: 400 }
+        );
+      }
+      const d = new Date(`${rawDate}T00:00:00Z`);
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      const maxFuture = new Date(today);
+      maxFuture.setUTCMonth(maxFuture.getUTCMonth() + 18);
+      if (Number.isNaN(d.getTime()) || d < today || d > maxFuture) {
+        return NextResponse.json(
+          { error: "Move-in date must be today or within the next 18 months." },
+          { status: 400 }
+        );
+      }
+      validatedMoveIn = rawDate;
+    }
+
     const db = await getDb();
     const props = await db
       .select({
@@ -62,8 +97,8 @@ export async function POST(
       recipientId: props[0].ownerId,
       senderName: parsed.data.senderName,
       senderEmail: parsed.data.senderEmail,
-      senderPhone: parsed.data.senderPhone || null,
-      moveInDate: parsed.data.moveInDate || null,
+      senderPhone: normalizedPhone,
+      moveInDate: validatedMoveIn,
       message: parsed.data.message,
       status: "new",
     });

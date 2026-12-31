@@ -14,6 +14,13 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const nextUrl =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("next")
+      : null;
+  const isLeadReviewPrompt = Boolean(nextUrl && nextUrl.includes("inquiries"));
+  const isOwnerPrompt = Boolean(nextUrl && nextUrl.startsWith("/owner"));
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -59,6 +66,21 @@ export default function LoginPage() {
         <p className="mt-1 text-sm text-[#57534e]">
           Access your saved stays, roommate profile, or owner listings.
         </p>
+
+        {isOwnerPrompt && (
+          <div className="mt-4 rounded-xl border border-[#b6ded6] bg-[#eef7f5] p-3.5 text-xs text-[#126859]">
+            <strong className="block font-semibold">
+              {isLeadReviewPrompt
+                ? "Sign in required to view lead contact details"
+                : "Owner Portal sign-in required"}
+            </strong>
+            <span className="mt-0.5 block">
+              {isLeadReviewPrompt
+                ? "For seeker privacy (DPDP Act 2023), lead phone numbers and emails are only visible after you sign in to your Owner Portal."
+                : "Sign in with your registered owner account to manage your properties and inquiries."}
+            </span>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>

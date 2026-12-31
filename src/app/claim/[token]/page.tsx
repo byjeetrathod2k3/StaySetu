@@ -32,10 +32,16 @@ function isTokenExpired(expiresAt: Date | string): boolean {
 
 export default async function ClaimPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams?: Promise<{ next?: string }>;
 }) {
   const { token } = await params;
+  const sp = searchParams ? await searchParams : {};
+  const rawNext = sp.next?.trim() || "";
+  const safeNext =
+    rawNext.startsWith("/owner") && !rawNext.startsWith("//") ? rawNext : undefined;
 
   if (!token || token.length < 16 || token.length > 128) {
     return (
@@ -70,7 +76,9 @@ export default async function ClaimPage({
   if (tok.status === "claimed") {
     const currentUser = await getCurrentUser();
     if (currentUser && currentUser.id === tok.claimedByUserId) {
-      redirect(`/owner?claimed=${encodeURIComponent(tok.propertyId)}&tab=photos`);
+      redirect(
+        safeNext || `/owner?claimed=${encodeURIComponent(tok.propertyId)}&tab=photos`
+      );
     }
   }
   if (tok.status === "revoked" || tok.attempts >= 5) {
@@ -119,6 +127,7 @@ export default async function ClaimPage({
     <ClaimPropertyClient
       token={token}
       valid={true}
+      nextUrl={safeNext}
       maskedPhone={maskPhone(tok.phoneNormalized)}
       property={{
         id: prop.id,

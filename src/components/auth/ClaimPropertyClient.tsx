@@ -19,6 +19,7 @@ interface ClaimPropertyClientProps {
     imagesCount: number;
   };
   maskedPhone?: string;
+  nextUrl?: string;
 }
 
 export function ClaimPropertyClient({
@@ -27,6 +28,7 @@ export function ClaimPropertyClient({
   reason,
   property,
   maskedPhone,
+  nextUrl,
 }: ClaimPropertyClientProps) {
   const router = useRouter();
   const [phone, setPhone] = useState("");
@@ -47,6 +49,7 @@ export function ClaimPropertyClient({
           token,
           phone,
           ownerName: ownerName.trim() || undefined,
+          next: nextUrl,
         }),
       });
       const data = await res.json();
@@ -99,7 +102,9 @@ export function ClaimPropertyClient({
         </div>
 
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-[#40243B]">
-          Claim &amp; Upload Photos for Your PG
+          {nextUrl?.includes("inquiries")
+            ? "Verify Mobile to View Lead Details"
+            : "Claim & Upload Photos for Your PG"}
         </h1>
 
         <div className="mt-4 rounded-xl border border-[#E7E0D7] bg-white p-4">

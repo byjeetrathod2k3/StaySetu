@@ -55,6 +55,7 @@ interface OwnerInquiry {
 export function OwnerPortalClient({
   userName,
   initialClaimedPropertyId = null,
+  initialTab,
   initialProperties,
   initialInquiries,
   cities = [],
@@ -63,6 +64,7 @@ export function OwnerPortalClient({
 }: {
   userName: string;
   initialClaimedPropertyId?: string | null;
+  initialTab?: "properties" | "create" | "inquiries";
   initialProperties: OwnerProperty[];
   initialInquiries: OwnerInquiry[];
   cities?: { id: string; name: string; state: string }[];
@@ -73,7 +75,7 @@ export function OwnerPortalClient({
   const [props, setProps] = useState(initialProperties);
   const [inquiries, setInquiries] = useState(initialInquiries);
   const [activeTab, setActiveTab] = useState<"properties" | "create" | "inquiries">(
-    initialProperties.length === 0 ? "create" : "properties"
+    initialTab || (initialProperties.length === 0 ? "create" : "properties")
   );
   const [step, setStep] = useState(1);
   const [statusMsg, setStatusMsg] = useState<string | null>(

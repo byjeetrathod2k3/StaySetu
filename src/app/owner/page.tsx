@@ -20,16 +20,24 @@ export default async function OwnerPortalPage({
 }: {
   searchParams?: Promise<{ claimed?: string; tab?: string }>;
 }) {
+  const sp = searchParams ? await searchParams : {};
   const user = await getCurrentUser();
   if (!user) {
-    redirect("/login?next=/owner");
+    const nextTarget =
+      sp.tab && ["properties", "create", "inquiries"].includes(sp.tab)
+        ? `/owner?tab=${sp.tab}`
+        : "/owner";
+    redirect(`/login?next=${encodeURIComponent(nextTarget)}`);
   }
   if (!isOwnerRole(user.roles)) {
     redirect("/dashboard");
   }
 
-  const sp = searchParams ? await searchParams : {};
   const initialClaimedPropertyId = sp.claimed || null;
+  const initialTab =
+    sp.tab === "inquiries" || sp.tab === "create" || sp.tab === "properties"
+      ? sp.tab
+      : undefined;
 
   const db = await getDb();
   const [myProps, myInquiries, cities, localities, amenities] = await Promise.all([
@@ -52,6 +60,7 @@ export default async function OwnerPortalPage({
     <OwnerPortalClient
       userName={user.name}
       initialClaimedPropertyId={initialClaimedPropertyId}
+      initialTab={initialTab}
       initialProperties={myProps.map((p) => ({
         id: p.id,
         slug: p.slug,

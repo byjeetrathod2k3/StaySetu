@@ -5,14 +5,16 @@ import { getDb, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { newId } from "@/lib/crypto";
+import { generateToken, hashToken, newId } from "@/lib/crypto";
 import { BRAND_CONFIG } from "@/config/brand";
+import { ensureOwnerClaimTokensTable } from "@/lib/owner-claim-db";
 import {
   buildInquiryOwnerWhatsAppMessage,
   buildWhatsAppAppUrl,
   buildWhatsAppUrl,
   buildWhatsAppWebUrl,
   maskPhone as maskIndianPhone,
+  normalizeIndianPhone,
   toWhatsAppE164,
 } from "@/lib/phone";
 import { maskEmail, maskPhone } from "@/lib/utils";
@@ -211,7 +213,7 @@ export async function POST(req: NextRequest) {
         contactPhone: string | null;
         whatsappNumber: string | null;
       } | null = null;
-      let ownerRow: { name: string; phone: string | null } | null = null;
+      let ownerRow: { name: string; phone: string | null; role: string } | null = null;
 
       if (sb) {
         const { data: iq, error: iqErr } = await sb
@@ -250,11 +252,15 @@ export async function POST(req: NextRequest) {
         if (propRow?.ownerId) {
           const { data: ow } = await sb
             .from("users")
-            .select("name, phone")
+            .select("name, phone, role")
             .eq("id", propRow.ownerId)
             .single();
           if (ow) {
-            ownerRow = { name: String(ow.name), phone: (ow.phone as string | null) ?? null };
+            ownerRow = {
+              name: String(ow.name),
+              phone: (ow.phone as string | null) ?? null,
+              role: String(ow.role ?? "owner"),
+            };
           }
         }
       } else {
@@ -293,7 +299,11 @@ export async function POST(req: NextRequest) {
         }
         if (propRow?.ownerId) {
           const owRows = await db
-            .select({ name: schema.users.name, phone: schema.users.phone })
+            .select({
+              name: schema.users.name,
+              phone: schema.users.phone,
+              role: schema.users.role,
+            })
             .from(schema.users)
             .where(eq(schema.users.id, propRow.ownerId))
             .limit(1);
@@ -303,16 +313,64 @@ export async function POST(req: NextRequest) {
 
       const rawOwnerPhone =
         propRow?.whatsappNumber || propRow?.contactPhone || ownerRow?.phone || null;
-      if (!rawOwnerPhone || !toWhatsAppE164(rawOwnerPhone)) {
+      const phoneNormalized = normalizeIndianPhone(rawOwnerPhone);
+      if (!rawOwnerPhone || !phoneNormalized || !toWhatsAppE164(rawOwnerPhone)) {
         return NextResponse.json(
           { error: "Owner phone / WhatsApp number is not available for this property." },
           { status: 400 }
         );
       }
 
-      const portalUrl = `${BRAND_CONFIG.siteUrl}/owner?tab=inquiries`;
+      const isUnclaimed =
+        !ownerRow || ownerRow.role === "admin" || ownerRow.role === "super_admin";
+      let isMagicLink = false;
+      let portalUrl = `${BRAND_CONFIG.siteUrl}/login?next=${encodeURIComponent(
+        "/owner?tab=inquiries"
+      )}`;
+
+      if (isUnclaimed && propRow?.id) {
+        const rawToken = generateToken(24);
+        const tokenHash = hashToken(rawToken);
+        const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+        const tokId = newId("otok");
+
+        if (sb) {
+          const { error: tokErr } = await sb.from("owner_claim_tokens").insert({
+            id: tokId,
+            property_id: propRow.id,
+            phone_normalized: phoneNormalized,
+            token_hash: tokenHash,
+            status: "sent",
+            sent_at: new Date().toISOString(),
+            expires_at: expiresAt.toISOString(),
+          });
+          if (!tokErr) {
+            portalUrl = `${BRAND_CONFIG.siteUrl}/claim/${rawToken}?next=${encodeURIComponent(
+              "/owner?tab=inquiries"
+            )}`;
+            isMagicLink = true;
+          }
+        } else {
+          const db = await getDb();
+          await ensureOwnerClaimTokensTable(db);
+          await db.insert(schema.ownerClaimTokens).values({
+            id: tokId,
+            propertyId: propRow.id,
+            phoneNormalized,
+            tokenHash,
+            status: "sent",
+            sentAt: new Date(),
+            expiresAt,
+          });
+          portalUrl = `${BRAND_CONFIG.siteUrl}/claim/${rawToken}?next=${encodeURIComponent(
+            "/owner?tab=inquiries"
+          )}`;
+          isMagicLink = true;
+        }
+      }
+
       const pgTitle = propRow?.title || "StaySetu Property";
-      const ownerName = ownerRow?.name || "Owner";
+      const ownerName = isUnclaimed ? "Owner" : ownerRow?.name || "Owner";
 
       const message = buildInquiryOwnerWhatsAppMessage({
         lang: data.lang,
@@ -361,6 +419,7 @@ export async function POST(req: NextRequest) {
         pgTitle,
         ownerName,
         ownerPhoneMasked: maskIndianPhone(rawOwnerPhone),
+        isMagicLink,
         lang: data.lang,
         portalUrl,
         message,

@@ -247,6 +247,7 @@ export function PropertyContactBox({
               <Input
                 type="date"
                 aria-label="Expected move-in date"
+                min={new Date().toISOString().slice(0, 10)}
                 value={moveInDate}
                 onChange={(e) => setMoveInDate(e.target.value)}
                 className="min-w-0"
