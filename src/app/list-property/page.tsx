@@ -27,7 +27,18 @@ export default async function ListPropertyPage() {
     return (
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         <PropertyListingForm
-          localities={localities.map((l) => ({ id: l.id, name: l.name }))}
+          localities={localities.map((l) => ({
+            id: l.id,
+            name: l.name,
+            pinCodes: (() => {
+              try {
+                const parsed = JSON.parse(l.pinCodes);
+                return Array.isArray(parsed) ? parsed.map(String) : [];
+              } catch {
+                return [];
+              }
+            })(),
+          }))}
           amenities={amenities.map((a) => ({ id: a.id, name: a.name }))}
         />
       </div>

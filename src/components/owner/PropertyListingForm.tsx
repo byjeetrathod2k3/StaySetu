@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -8,7 +8,7 @@ import { PropertyPhotoManager } from "@/components/owner/PropertyPhotoManager";
 import { formatINR } from "@/lib/utils";
 
 interface PropertyListingFormProps {
-  localities: { id: string; name: string }[];
+  localities: { id: string; name: string; pinCodes?: string[] }[];
   amenities: { id: string; name: string }[];
   onSuccess?: (result: { id: string; slug: string; status: string }) => void;
 }
@@ -30,8 +30,25 @@ export function PropertyListingForm({
   const [localityId, setLocalityId] = useState(
     localities[0]?.id || "loc_navrangpura"
   );
+  const selectedLocality = localities.find((l) => l.id === localityId);
   const [addressLine, setAddressLine] = useState("");
-  const [pinCode, setPinCode] = useState("380009");
+  const [pinCode, setPinCode] = useState(
+    localities[0]?.pinCodes?.[0] || "380009"
+  );
+  const formTopRef = useRef<HTMLElement | null>(null);
+  const step2InputRef = useRef<HTMLInputElement | null>(null);
+  const step3InputRef = useRef<HTMLInputElement | null>(null);
+
+  function goToStep(nextStep: 1 | 2 | 3) {
+    setStep(nextStep);
+    requestAnimationFrame(() => {
+      formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => {
+        if (nextStep === 2) step2InputRef.current?.focus();
+        if (nextStep === 3) step3InputRef.current?.focus();
+      }, 120);
+    });
+  }
   const [description, setDescription] = useState("");
   const [minRent, setMinRent] = useState(7500);
   const [securityDeposit, setSecurityDeposit] = useState(7500);
@@ -128,17 +145,39 @@ export function PropertyListingForm({
   }
 
   return (
-    <section className="rounded-xl border border-[#E7E0D7] bg-white p-5 sm:p-6">
+    <section
+      ref={formTopRef}
+      className="rounded-xl border border-[#E7E0D7] bg-white p-4 sm:p-6 scroll-mt-20"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E0D7] pb-3">
         <div>
-          <h2 className="text-lg font-bold text-[#40243B]">
+          <h2 className="text-base font-bold text-[#40243B] sm:text-lg">
             Submit Property Listing (Step {step} of 3)
           </h2>
           <p className="text-xs text-[#6A5864]">
-            100% free listing · No brokerage · Photos ordered as shown below
+            100% free listing · No brokerage · Draft autosaved locally
           </p>
         </div>
-        <span className="text-xs text-[#6A5864]">Draft autosaved locally</span>
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+          {[
+            { num: 1 as const, label: "1. Location" },
+            { num: 2 as const, label: "2. Rent & Photos" },
+            { num: 3 as const, label: "3. Contact" },
+          ].map((s) => (
+            <span
+              key={s.num}
+              className={`rounded-full px-2.5 py-1 ${
+                step === s.num
+                  ? "bg-[#40243B] text-white"
+                  : step > s.num
+                  ? "bg-[#DCE78A] text-[#40243B]"
+                  : "bg-[#FFFAF1] text-[#6A5864] border border-[#E7E0D7]"
+              }`}
+            >
+              {s.label}
+            </span>
+          ))}
+        </div>
       </div>
 
       {statusMsg && (
@@ -197,11 +236,18 @@ export function PropertyListingForm({
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#40243B]">
-                Locality
+                Locality (Auto-fills PIN)
               </label>
               <Select
                 value={localityId}
-                onChange={(e) => setLocalityId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setLocalityId(nextId);
+                  const locObj = localities.find((l) => l.id === nextId);
+                  if (locObj?.pinCodes?.[0]) {
+                    setPinCode(locObj.pinCodes[0]);
+                  }
+                }}
                 className="mt-1"
               >
                 {localities.map((l) => (
@@ -217,10 +263,29 @@ export function PropertyListingForm({
               </label>
               <Input
                 value={pinCode}
-                onChange={(e) => setPinCode(e.target.value)}
+                inputMode="numeric"
+                onChange={(e) => setPinCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 maxLength={6}
-                className="mt-1"
+                className="mt-1 font-mono"
               />
+              {selectedLocality?.pinCodes && selectedLocality.pinCodes.length > 1 && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {selectedLocality.pinCodes.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setPinCode(p)}
+                      className={`rounded border px-2 py-0.5 font-mono text-[10px] cursor-pointer ${
+                        pinCode === p
+                          ? "border-[#40243B] bg-[#40243B] text-white"
+                          : "border-[#E7E0D7] bg-[#FFFAF1] text-[#6A5864]"
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
           <div>
@@ -270,8 +335,9 @@ export function PropertyListingForm({
                   return;
                 }
                 setErrorMsg(null);
-                setStep(2);
+                goToStep(2);
               }}
+              className="w-full sm:w-auto"
             >
               Next: Rent, Photos &amp; Amenities →
             </Button>
@@ -281,12 +347,33 @@ export function PropertyListingForm({
 
       {step === 2 && (
         <div className="mt-4 space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-[#6A5864]">
+              Quick Rent:
+            </span>
+            {[5000, 6500, 8000, 10000, 12000].map((amt) => (
+              <button
+                key={amt}
+                type="button"
+                onClick={() => setMinRent(amt)}
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                  minRent === amt
+                    ? "border-[#40243B] bg-[#40243B] text-white"
+                    : "border-[#E7E0D7] bg-[#FFFAF1] text-[#40243B]"
+                }`}
+              >
+                ₹{amt.toLocaleString("en-IN")}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
               <label className="block text-xs font-semibold text-[#40243B]">
                 Monthly Rent (₹)
               </label>
               <Input
+                ref={step2InputRef}
                 type="number"
                 value={minRent}
                 onChange={(e) => setMinRent(Number(e.target.value))}
@@ -303,6 +390,26 @@ export function PropertyListingForm({
                 onChange={(e) => setSecurityDeposit(Number(e.target.value))}
                 className="mt-1"
               />
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {[
+                  { label: "₹0", value: 0 },
+                  { label: "1x Rent", value: minRent },
+                  { label: "2x Rent", value: minRent * 2 },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => setSecurityDeposit(preset.value)}
+                    className={`rounded border px-1.5 py-0.5 text-[10px] font-medium cursor-pointer ${
+                      securityDeposit === preset.value
+                        ? "border-[#40243B] bg-[#DCE78A] text-[#40243B]"
+                        : "border-[#E7E0D7] bg-[#FFFAF1] text-[#6A5864]"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#40243B]">
@@ -381,11 +488,20 @@ export function PropertyListingForm({
 
           <PropertyPhotoManager images={images} onChange={setImages} />
 
-          <div className="flex justify-between">
-            <Button type="button" variant="outline" onClick={() => setStep(1)}>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full sm:w-auto"
+              onClick={() => goToStep(1)}
+            >
               ← Back
             </Button>
-            <Button type="button" onClick={() => setStep(3)}>
+            <Button
+              type="button"
+              className="w-full sm:w-auto"
+              onClick={() => goToStep(3)}
+            >
               Next: Contact &amp; Preview →
             </Button>
           </div>
@@ -409,6 +525,18 @@ export function PropertyListingForm({
           </div>
 
           <div className="space-y-3 rounded-lg border border-[#E7E0D7] p-4">
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-[#40243B]">
+                Owner Contact Phone (Optional)
+              </label>
+              <Input
+                ref={step3InputRef}
+                type="tel"
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+                placeholder="+91 98250 XXXXX"
+              />
+            </div>
             <label className="flex cursor-pointer items-start gap-2 text-xs font-medium text-[#162B2B]">
               <input
                 type="checkbox"
@@ -421,28 +549,27 @@ export function PropertyListingForm({
                 this public listing for direct Call/WhatsApp inquiries.
               </span>
             </label>
-            {contactConsent && (
-              <Input
-                value={contactPhone}
-                onChange={(e) => setContactPhone(e.target.value)}
-                placeholder="+91 98250 XXXXX"
-              />
-            )}
           </div>
 
           {errorMsg && (
             <p className="text-xs font-medium text-[#AE432E]">{errorMsg}</p>
           )}
 
-          <div className="flex flex-wrap justify-between gap-2">
-            <Button type="button" variant="outline" onClick={() => setStep(2)}>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full sm:w-auto"
+              onClick={() => goToStep(2)}
+            >
               ← Back
             </Button>
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <Button
                 type="button"
                 variant="outline"
                 disabled={submitting}
+                className="w-full sm:w-auto"
                 onClick={() => handleCreateProperty(false)}
               >
                 Save Draft
@@ -450,6 +577,7 @@ export function PropertyListingForm({
               <Button
                 type="button"
                 disabled={submitting}
+                className="w-full sm:w-auto"
                 onClick={() => handleCreateProperty(true)}
               >
                 {submitting ? "Submitting..." : "Submit for Review"}

@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Copy, ExternalLink, ImageIcon, Pencil, PlusCircle, ShieldCheck, Trash2, X } from "lucide-react";
+import { CheckCircle2, Copy, ExternalLink, ImageIcon, Pencil, PlusCircle, Trash2, X } from "lucide-react";
 import { PropertyPhotoManager } from "@/components/owner/PropertyPhotoManager";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -68,7 +68,7 @@ export function OwnerPortalClient({
   initialProperties: OwnerProperty[];
   initialInquiries: OwnerInquiry[];
   cities?: { id: string; name: string; state: string }[];
-  localities: { id: string; name: string; cityId?: string }[];
+  localities: { id: string; name: string; cityId?: string; pinCodes?: string[] }[];
   amenities: { id: string; name: string }[];
 }) {
   const router = useRouter();
@@ -94,9 +94,28 @@ export function OwnerPortalClient({
   const filteredLocalities = cityId
     ? localities.filter((l) => !l.cityId || l.cityId === cityId)
     : localities;
-  const [localityId, setLocalityId] = useState(localities[0]?.id || "");
+  const [localityId, setLocalityId] = useState(
+    filteredLocalities[0]?.id || localities[0]?.id || ""
+  );
+  const selectedLocality = localities.find((l) => l.id === localityId);
   const [addressLine, setAddressLine] = useState("");
-  const [pinCode, setPinCode] = useState("380009");
+  const [pinCode, setPinCode] = useState(
+    filteredLocalities[0]?.pinCodes?.[0] || localities[0]?.pinCodes?.[0] || "380009"
+  );
+  const wizardTopRef = useRef<HTMLElement | null>(null);
+  const step2FirstInputRef = useRef<HTMLInputElement | null>(null);
+  const step3FirstInputRef = useRef<HTMLInputElement | null>(null);
+
+  function goToStep(nextStep: 1 | 2 | 3) {
+    setStep(nextStep);
+    requestAnimationFrame(() => {
+      wizardTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => {
+        if (nextStep === 2) step2FirstInputRef.current?.focus();
+        if (nextStep === 3) step3FirstInputRef.current?.focus();
+      }, 120);
+    });
+  }
   const [description, setDescription] = useState("");
   const [minRent, setMinRent] = useState(7500);
   const [maxRent, setMaxRent] = useState(12000);
@@ -360,28 +379,6 @@ export function OwnerPortalClient({
     }
   }
 
-  async function requestVerification(propertyId: string) {
-    const res = await fetch("/api/owner/verification", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        propertyId,
-        notes: "Owner requests property verification review via StaySetu Owner Portal.",
-      }),
-    });
-    if (res.ok) {
-      setProps((prev) =>
-        prev.map((p) =>
-          p.id === propertyId ? { ...p, verificationStatus: "pending" } : p
-        )
-      );
-      setStatusMsg("Verification request submitted to moderation team.");
-    } else {
-      const errData = await res.json().catch(() => ({}));
-      setErrorMsg(errData.error || "Failed to submit verification request.");
-    }
-  }
-
   async function updateInquiry(id: string, status: string, ownerReply?: string) {
     const res = await fetch("/api/owner/inquiries", {
       method: "PATCH",
@@ -484,17 +481,6 @@ export function OwnerPortalClient({
       header: "Actions",
       render: (r) => (
         <div className="flex flex-wrap gap-1.5">
-          {r.verificationStatus === "unverified" && (
-            <Button
-              type="button"
-              size="sm"
-              variant="verified"
-              onClick={() => requestVerification(r.id)}
-            >
-              <ShieldCheck className="h-3 w-3" />
-              Verify
-            </Button>
-          )}
           <Button
             type="button"
             size="sm"
@@ -702,12 +688,39 @@ export function OwnerPortalClient({
       )}
 
       {activeTab === "create" && (
-        <section className="rounded-xl border border-[#E7E0D7] bg-white p-4 sm:p-6">
+        <section
+          ref={wizardTopRef}
+          className="rounded-xl border border-[#E7E0D7] bg-white p-4 sm:p-6 scroll-mt-20"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E0D7] pb-3">
-            <h2 className="text-base font-bold text-[#40243B] sm:text-lg">
-              Submit Property Listing (Step {step} of 3)
-            </h2>
-            <span className="text-xs text-[#6A5864]">Draft autosaved locally</span>
+            <div>
+              <h2 className="text-base font-bold text-[#40243B] sm:text-lg">
+                Submit Property Listing (Step {step} of 3)
+              </h2>
+              <p className="text-[11px] text-[#6A5864]">
+                Fast 3-step listing · Draft autosaved locally
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+              {[
+                { num: 1 as const, label: "1. Location" },
+                { num: 2 as const, label: "2. Rent & Photos" },
+                { num: 3 as const, label: "3. Contact" },
+              ].map((s) => (
+                <span
+                  key={s.num}
+                  className={`rounded-full px-2.5 py-1 ${
+                    step === s.num
+                      ? "bg-[#40243B] text-white"
+                      : step > s.num
+                      ? "bg-[#DCE78A] text-[#40243B]"
+                      : "bg-[#FFFAF1] text-[#6A5864] border border-[#E7E0D7]"
+                  }`}
+                >
+                  {s.label}
+                </span>
+              ))}
+            </div>
           </div>
 
           {step === 1 && (
@@ -758,7 +771,12 @@ export function OwnerPortalClient({
                       const nextLoc = localities.find(
                         (l) => !l.cityId || l.cityId === nextCity
                       );
-                      if (nextLoc) setLocalityId(nextLoc.id);
+                      if (nextLoc) {
+                        setLocalityId(nextLoc.id);
+                        if (nextLoc.pinCodes?.[0]) {
+                          setPinCode(nextLoc.pinCodes[0]);
+                        }
+                      }
                     }}
                     className="mt-1"
                   >
@@ -771,10 +789,17 @@ export function OwnerPortalClient({
                 </div>
               )}
               <div>
-                <label className="block text-xs font-semibold">Locality</label>
+                <label className="block text-xs font-semibold">Locality (Auto-fills PIN)</label>
                 <Select
                   value={localityId}
-                  onChange={(e) => setLocalityId(e.target.value)}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setLocalityId(nextId);
+                    const locObj = localities.find((l) => l.id === nextId);
+                    if (locObj?.pinCodes?.[0]) {
+                      setPinCode(locObj.pinCodes[0]);
+                    }
+                  }}
                   className="mt-1"
                 >
                   {filteredLocalities.map((l) => (
@@ -788,10 +813,30 @@ export function OwnerPortalClient({
                 <label className="block text-xs font-semibold">PIN Code</label>
                 <Input
                   value={pinCode}
-                  onChange={(e) => setPinCode(e.target.value)}
+                  maxLength={6}
+                  inputMode="numeric"
+                  onChange={(e) => setPinCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                   placeholder="380009"
-                  className="mt-1"
+                  className="mt-1 font-mono"
                 />
+                {selectedLocality?.pinCodes && selectedLocality.pinCodes.length > 1 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {selectedLocality.pinCodes.map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setPinCode(p)}
+                        className={`rounded border px-2 py-0.5 font-mono text-[10px] cursor-pointer ${
+                          pinCode === p
+                            ? "border-[#40243B] bg-[#40243B] text-white"
+                            : "border-[#E7E0D7] bg-[#FFFAF1] text-[#6A5864]"
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold">Street Address</label>
@@ -838,7 +883,7 @@ export function OwnerPortalClient({
                       return;
                     }
                     setErrorMsg(null);
-                    setStep(2);
+                    goToStep(2);
                   }}
                 >
                   Next: Pricing &amp; Amenities →
@@ -849,10 +894,34 @@ export function OwnerPortalClient({
 
           {step === 2 && (
             <div className="mt-4 space-y-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-[#6A5864]">
+                  Quick Rent:
+                </span>
+                {[5000, 6500, 8000, 10000, 12000].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => {
+                      setMinRent(amt);
+                      setMaxRent(Math.max(amt, maxRent));
+                    }}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                      minRent === amt
+                        ? "border-[#40243B] bg-[#40243B] text-white"
+                        : "border-[#E7E0D7] bg-[#FFFAF1] text-[#40243B]"
+                    }`}
+                  >
+                    ₹{amt.toLocaleString("en-IN")}
+                  </button>
+                ))}
+              </div>
+
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
                 <div>
                   <label className="block text-xs font-semibold">Min Rent (₹)</label>
                   <Input
+                    ref={step2FirstInputRef}
                     type="number"
                     value={minRent}
                     onChange={(e) => setMinRent(Number(e.target.value))}
@@ -868,7 +937,7 @@ export function OwnerPortalClient({
                     className="mt-1"
                   />
                 </div>
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <label className="block text-xs font-semibold">Deposit (₹)</label>
                   <Input
                     type="number"
@@ -876,6 +945,26 @@ export function OwnerPortalClient({
                     onChange={(e) => setSecurityDeposit(Number(e.target.value))}
                     className="mt-1"
                   />
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {[
+                      { label: "₹0", value: 0 },
+                      { label: "1x Rent", value: minRent },
+                      { label: "2x Rent", value: minRent * 2 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setSecurityDeposit(preset.value)}
+                        className={`rounded border px-1.5 py-0.5 text-[10px] font-medium cursor-pointer ${
+                          securityDeposit === preset.value
+                            ? "border-[#40243B] bg-[#DCE78A] text-[#40243B]"
+                            : "border-[#E7E0D7] bg-[#FFFAF1] text-[#6A5864]"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold">Total Beds</label>
@@ -1030,14 +1119,14 @@ export function OwnerPortalClient({
                   type="button"
                   variant="outline"
                   className="w-full sm:w-auto"
-                  onClick={() => setStep(1)}
+                  onClick={() => goToStep(1)}
                 >
                   ← Back
                 </Button>
                 <Button
                   type="button"
                   className="w-full sm:w-auto"
-                  onClick={() => setStep(3)}
+                  onClick={() => goToStep(3)}
                 >
                   Next: Contact &amp; Preview →
                 </Button>
@@ -1072,6 +1161,7 @@ export function OwnerPortalClient({
                       Contact Phone *
                     </label>
                     <Input
+                      ref={step3FirstInputRef}
                       type="tel"
                       value={contactPhone}
                       onChange={(e) => setContactPhone(e.target.value)}
@@ -1126,7 +1216,7 @@ export function OwnerPortalClient({
                   type="button"
                   variant="outline"
                   className="w-full sm:w-auto"
-                  onClick={() => setStep(2)}
+                  onClick={() => goToStep(2)}
                 >
                   ← Back
                 </Button>
@@ -1321,12 +1411,20 @@ export function OwnerPortalClient({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold">Locality</label>
+                <label className="block text-xs font-semibold">Locality (Auto-fills PIN)</label>
                 <Select
                   value={editingProp.localityId || localities[0]?.id || ""}
-                  onChange={(e) =>
-                    setEditingProp({ ...editingProp, localityId: e.target.value })
-                  }
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    const locObj = localities.find((l) => l.id === nextId);
+                    setEditingProp({
+                      ...editingProp,
+                      localityId: nextId,
+                      ...(locObj?.pinCodes?.[0]
+                        ? { pinCode: locObj.pinCodes[0] }
+                        : {}),
+                    });
+                  }}
                   className="mt-1"
                 >
                   {localities.map((l) => (

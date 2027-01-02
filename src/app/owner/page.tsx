@@ -108,7 +108,19 @@ export default async function OwnerPortalPage({
         ownerReply: i.ownerReply,
       }))}
       cities={cities.map((c) => ({ id: c.id, name: c.name, state: c.state }))}
-      localities={localities.map((l) => ({ id: l.id, name: l.name, cityId: l.cityId }))}
+      localities={localities.map((l) => ({
+        id: l.id,
+        name: l.name,
+        cityId: l.cityId,
+        pinCodes: (() => {
+          try {
+            const parsed = JSON.parse(l.pinCodes);
+            return Array.isArray(parsed) ? parsed.map(String) : [];
+          } catch {
+            return [];
+          }
+        })(),
+      }))}
       amenities={amenities.map((a) => ({ id: a.id, name: a.name }))}
     />
   );
