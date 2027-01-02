@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getAllLocalities, searchProperties } from "@/lib/queries";
 import { SearchExperience } from "@/components/search/SearchExperience";
+import { AeoFaqSection, type AeoFaqItem } from "@/components/seo/AeoFaqSection";
 import { BRAND_CONFIG } from "@/config/brand";
 
 export const dynamic = "force-dynamic";
@@ -141,6 +142,27 @@ export default async function AhmedabadCategoryPage({
     ],
   };
 
+  const faqs: AeoFaqItem[] = [
+    {
+      question: `How much does ${cfg.title.toLowerCase()} cost per month?`,
+      answer: cfg.maxRent
+        ? `Listings in this category start under ₹${cfg.maxRent.toLocaleString("en-IN")}/month depending on sharing type (single, double, or triple), AC availability, and meal inclusion.`
+        : `Monthly rent typically ranges from ₹5,000 to ₹15,000+ depending on the Ahmedabad locality, room sharing, AC, and whether meals are included.`,
+    },
+    {
+      question: `Is brokerage charged on ${BRAND_CONFIG.name} for ${cfg.title.toLowerCase()}?`,
+      answer: `No. ${BRAND_CONFIG.name} is 100% zero-brokerage. Renters connect directly with PG owners, hostel wardens, and co-living operators.`,
+    },
+    {
+      question: `Which Ahmedabad localities are best for ${cfg.title.toLowerCase()}?`,
+      answer: `Popular student and professional hubs include Navrangpura, Satellite, Vastrapur, Prahlad Nagar, SG Highway, Chandkheda, Bopal, and Paldi.`,
+    },
+    {
+      question: `Are meals, WiFi, and security deposit details shown upfront?`,
+      answer: `Yes. Every StaySetu listing displays security deposit, electricity billing terms, food type (Veg / Veg+Non-Veg), house rules, and available beds before you visit.`,
+    },
+  ];
+
   return (
     <>
       <script
@@ -168,6 +190,11 @@ export default async function AhmedabadCategoryPage({
         }}
         pageTitle={cfg.title}
         pageSubtitle={cfg.description}
+      />
+      <AeoFaqSection
+        heading={`Quick Answers: ${cfg.title}`}
+        summary={`${cfg.description} Currently showing ${result.total} active zero-brokerage stay(s) across Ahmedabad.`}
+        faqs={faqs}
       />
     </>
   );

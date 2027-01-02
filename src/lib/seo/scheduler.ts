@@ -45,9 +45,13 @@ export async function publishDueScheduledArticles(): Promise<number> {
 
   if (publishedCount > 0) {
     try {
+      revalidatePath("/");
+      revalidatePath("/ahmedabad");
       revalidatePath("/guides");
       revalidatePath("/sitemap.xml");
+      revalidatePath("/sitemaps/localities.xml");
       revalidatePath("/llms.txt");
+      revalidatePath("/llms-full.txt");
     } catch {
       // Ignore outside Next.js request context (e.g., unit tests)
     }
@@ -142,11 +146,22 @@ export async function executeSeoJob(
 
       if (gen.isPublished) {
         try {
+          revalidatePath("/");
+          revalidatePath("/ahmedabad");
           revalidatePath("/guides");
+          revalidatePath(`/guides/${gen.slug}`);
           revalidatePath("/sitemap.xml");
+          revalidatePath("/sitemaps/properties.xml");
+          revalidatePath("/sitemaps/localities.xml");
           revalidatePath("/llms.txt");
+          revalidatePath("/llms-full.txt");
         } catch {
           // Ignore outside Next.js request context
+        }
+        const indexNowKey = process.env.INDEXNOW_KEY?.trim();
+        if (indexNowKey) {
+          const { submitIndexNowUrls } = await import("./integrations");
+          await submitIndexNowUrls([`/guides/${gen.slug}`, "/guides", "/ahmedabad"]).catch(() => {});
         }
       }
 

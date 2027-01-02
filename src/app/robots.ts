@@ -14,6 +14,7 @@ export default function robots(): MetadataRoute.Robots {
     "/about",
     "/safety",
     "/llms.txt",
+    "/llms-full.txt",
   ];
   const disallowPaths = [
     "/admin",

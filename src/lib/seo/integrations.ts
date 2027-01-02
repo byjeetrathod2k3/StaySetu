@@ -17,11 +17,13 @@ export function getIntegrationStatuses(): IntegrationStatusItem[] {
     process.env.GSC_ACCESS_TOKEN ||
       (process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL && process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY)
   );
+  const gaMeasurementId =
+    process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() || "G-229CNGZ95M";
   const hasGa4 = Boolean(
-    process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID &&
+    gaMeasurementId &&
       (process.env.GA4_PROPERTY_ID && process.env.GA4_ACCESS_TOKEN)
   );
-  const hasGa4TagOnly = Boolean(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID);
+  const hasGa4TagOnly = Boolean(gaMeasurementId);
   const hasPsi = Boolean(process.env.GOOGLE_PAGESPEED_API_KEY);
   const hasBing = Boolean(process.env.BING_WEBMASTER_API_KEY);
 
@@ -43,9 +45,9 @@ export function getIntegrationStatuses(): IntegrationStatusItem[] {
       name: "Google Analytics 4 (GA4)",
       connected: hasGa4,
       mode: hasGa4
-        ? "Tag + Data API Connected"
+        ? `Tag (${gaMeasurementId}) + Data API Connected`
         : hasGa4TagOnly
-          ? "Measurement Tag Only"
+          ? `Measurement Tag Active (${gaMeasurementId})`
           : "Not Configured",
       missingEnvVars: hasGa4
         ? []
@@ -55,8 +57,8 @@ export function getIntegrationStatuses(): IntegrationStatusItem[] {
             "GA4_ACCESS_TOKEN",
           ],
       notes: hasGa4
-        ? "GA4 Measurement & Data API active."
-        : "Set GA4_PROPERTY_ID and GA4_ACCESS_TOKEN to pull real organic sessions & conversions.",
+        ? `GA4 Measurement (${gaMeasurementId}) & Data API active.`
+        : `Tag ${gaMeasurementId} + GTM-TNV7ZJB6 active on all pages. Set GA4_PROPERTY_ID and GA4_ACCESS_TOKEN to pull Data API metrics into /admin.`,
     },
     {
       key: "pagespeed",
@@ -238,4 +240,24 @@ export async function syncSearchConsoleMetrics(): Promise<{
     syncedRows: rows.length,
     message: `Synced ${rows.length} verified Search Console rows (${startDate} to ${endDate}).`,
   };
+}
+
+export async function submitIndexNowUrls(paths: string[]): Promise<boolean> {
+  const key = process.env.INDEXNOW_KEY?.trim();
+  if (!key || paths.length === 0) return false;
+  const host = new URL(BRAND_CONFIG.siteUrl).host;
+  const urlList = paths.map((p) =>
+    p.startsWith("http") ? p : `${BRAND_CONFIG.siteUrl}${p}`
+  );
+  const res = await fetch("https://api.indexnow.org/indexnow", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      host,
+      key,
+      urlList,
+    }),
+    signal: AbortSignal.timeout(5000),
+  });
+  return res.ok;
 }
