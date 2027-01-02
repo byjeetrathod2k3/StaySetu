@@ -120,26 +120,33 @@ export function UserDashboardClient({
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
     setProfileMsg(null);
-    const res = await fetch("/api/user/profile", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name,
-        phone: phone || null,
-        occupation: occupation || null,
-        bio: bio || null,
-        preferredLanguage,
-        currentCity,
-        monthlyBudget: Number(monthlyBudget) || null,
-        moveInDate: moveInDate || null,
-        profileVisibility,
-        contactDisclosure,
-      }),
-    });
-    if (res.ok) {
-      const fresh = await fetch("/api/user/profile").then((r) => r.json());
-      if (fresh.profile) setCompletion(fresh.profile.completion);
-      setProfileMsg("Profile saved.");
+    try {
+      const res = await fetch("/api/user/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          phone: phone || null,
+          occupation: occupation || null,
+          bio: bio || null,
+          preferredLanguage,
+          currentCity,
+          monthlyBudget: Number(monthlyBudget) >= 1000 ? Number(monthlyBudget) : null,
+          moveInDate: moveInDate || null,
+          profileVisibility,
+          contactDisclosure,
+        }),
+      });
+      if (res.ok) {
+        const fresh = await fetch("/api/user/profile").then((r) => r.json());
+        if (fresh.profile) setCompletion(fresh.profile.completion);
+        setProfileMsg("Profile saved.");
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setProfileMsg(err.error || "Could not save profile.");
+      }
+    } catch {
+      setProfileMsg("Network error while saving profile.");
     }
   }
 
@@ -434,18 +441,18 @@ export function UserDashboardClient({
           ) : (
             <ul className="mt-3 divide-y divide-[#E7E0D7]">
               {searches.map((s) => (
-                <li key={s.id} className="flex items-center justify-between py-2 text-xs">
+                <li key={s.id} className="flex items-center justify-between gap-2 py-2 text-xs">
                   <Link
                     href={`/search?${s.queryParams}`}
-                    className="inline-flex items-center gap-1.5 font-semibold text-[#40243B] hover:text-[#AE432E]"
+                    className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[#40243B] hover:text-[#AE432E]"
                   >
-                    <Search className="h-3.5 w-3.5" />
-                    {s.name}
+                    <Search className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{s.name}</span>
                   </Link>
                   <button
                     type="button"
                     onClick={() => deleteSearch(s.id)}
-                    className="text-[#6A5864] hover:text-[#AE432E] cursor-pointer"
+                    className="shrink-0 py-1 text-[#6A5864] hover:text-[#AE432E] cursor-pointer"
                   >
                     Remove
                   </button>

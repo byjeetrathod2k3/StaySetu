@@ -215,7 +215,17 @@ export function RoommatesClient({
       </div>
 
       {/* Profiles Grid */}
-      <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+      {scored.length === 0 ? (
+        <div className="mt-6 rounded-2xl border border-dashed border-[#E7E0D7] bg-white p-8 text-center">
+          <p className="text-sm font-semibold text-[#40243B]">
+            No matching roommate profiles found
+          </p>
+          <p className="mt-1 text-xs text-[#6A5864]">
+            Try clearing your locality or food preference filter, or post your own roommate profile.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
         {scored.map((p) => (
           <article
             key={p.id}
@@ -279,7 +289,8 @@ export function RoommatesClient({
             </div>
           </article>
         ))}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

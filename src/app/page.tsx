@@ -144,12 +144,12 @@ export default async function HomePage() {
               <Link
                 key={item.label}
                 href={item.href}
-                className="rounded-xl border border-[#e7e5e4] bg-[#faf9f6] p-3.5 transition-colors hover:border-[#c2410c] hover:bg-white"
+                className="rounded-xl border border-[#E7E0D7] bg-[#FFFAF1] p-3.5 transition-all hover:border-[#40243B] hover:bg-white hover:shadow-xs"
               >
-                <div className="text-sm font-semibold text-[#1c1917]">
+                <div className="text-sm font-semibold text-[#40243B]">
                   {item.label}
                 </div>
-                <div className="mt-0.5 text-xs text-[#57534e]">{item.sub}</div>
+                <div className="mt-0.5 text-xs text-[#6A5864]">{item.sub}</div>
               </Link>
             ))}
           </div>
@@ -160,13 +160,13 @@ export default async function HomePage() {
       <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-[#1c1917] sm:text-2xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl font-bold text-[#40243B] sm:text-2xl">
                 Explore Ahmedabad Accommodations
               </h2>
               {hasDemo && <Badge variant="demo">Includes Sample Listings</Badge>}
             </div>
-            <p className="mt-1 text-sm text-[#57534e]">
+            <p className="mt-1 text-sm text-[#6A5864]">
               {hasDemo
                 ? "Sample listings are labelled as Demo Listing; owner-submitted stays appear alongside them."
                 : "Direct-owner PGs, hostels, and co-living spaces across Ahmedabad with transparent pricing."}
@@ -174,33 +174,50 @@ export default async function HomePage() {
           </div>
           <Link
             href="/search"
-            className="inline-flex items-center gap-1 text-sm font-semibold text-[#c2410c] hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-[#AE432E] hover:underline"
           >
             View all listings <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {recentProps.items.map((prop) => (
-            <PropertyCard key={prop.id} property={prop} />
-          ))}
-        </div>
+        {recentProps.items.length === 0 ? (
+          <div className="mt-6 rounded-2xl border border-dashed border-[#E7E0D7] bg-white p-8 text-center">
+            <p className="text-sm font-semibold text-[#40243B]">
+              No published listings found yet.
+            </p>
+            <p className="mt-1 text-xs text-[#6A5864]">
+              Browse all Ahmedabad localities or list your property for free.
+            </p>
+            <Link
+              href="/list-property"
+              className="mt-4 inline-flex h-10 items-center rounded-lg bg-[#40243B] px-4 text-xs font-semibold text-white hover:bg-[#40243B]/90"
+            >
+              List Property Free
+            </Link>
+          </div>
+        ) : (
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {recentProps.items.map((prop, idx) => (
+              <PropertyCard key={prop.id} property={prop} priority={idx < 3} />
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Popular Ahmedabad Neighbourhoods */}
       <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
-        <div className="flex items-end justify-between gap-4">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
-            <h2 className="text-xl font-bold text-[#1c1917] sm:text-2xl">
+            <h2 className="text-xl font-bold text-[#40243B] sm:text-2xl">
               Popular Ahmedabad Neighbourhoods
             </h2>
-            <p className="mt-1 text-sm text-[#57534e]">
+            <p className="mt-1 text-sm text-[#6A5864]">
               Explore rent ranges and local connectivity across 26+ Ahmedabad areas.
             </p>
           </div>
           <Link
             href="/locations"
-            className="text-sm font-semibold text-[#c2410c] hover:underline shrink-0"
+            className="shrink-0 text-sm font-semibold text-[#AE432E] hover:underline"
           >
             All {localities.length} localities →
           </Link>
@@ -340,47 +357,53 @@ export default async function HomePage() {
 
       {/* Local Accommodation Guides */}
       <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
-        <div className="flex items-end justify-between gap-4">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
-            <h2 className="text-xl font-bold text-[#1c1917] sm:text-2xl">
+            <h2 className="text-xl font-bold text-[#40243B] sm:text-2xl">
               Ahmedabad Accommodation Guides
             </h2>
-            <p className="mt-1 text-sm text-[#57534e]">
+            <p className="mt-1 text-sm text-[#6A5864]">
               Practical local advice on localities, metro commutes, and deposit checklists.
             </p>
           </div>
           <Link
             href="/guides"
-            className="shrink-0 text-sm font-semibold text-[#c2410c] hover:underline"
+            className="shrink-0 text-sm font-semibold text-[#AE432E] hover:underline"
           >
             All guides →
           </Link>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {articles.slice(0, 3).map((art) => (
-            <Link
-              key={art.id}
-              href={`/guides/${art.slug}`}
-              className="flex flex-col rounded-xl border border-[#e7e5e4] bg-white p-5 transition-shadow hover:shadow-[var(--shadow-sm)]"
-            >
-              <div className="flex items-center gap-2 text-xs font-medium text-[#c2410c]">
-                <BookOpen className="h-3.5 w-3.5" />
-                <span className="uppercase">{art.category}</span>
-                <span className="text-[#78716c]">· {art.readingTimeMins} min read</span>
-              </div>
-              <h3 className="mt-2.5 text-base font-semibold text-[#1c1917] line-clamp-2">
-                {art.title}
-              </h3>
-              <p className="mt-2 text-sm text-[#57534e] line-clamp-3">
-                {art.excerpt}
-              </p>
-              <span className="mt-auto pt-4 text-xs font-semibold text-[#c2410c]">
-                Read guide →
-              </span>
-            </Link>
-          ))}
-        </div>
+        {articles.length === 0 ? (
+          <div className="mt-6 rounded-xl border border-dashed border-[#E7E0D7] bg-white p-6 text-center text-xs text-[#6A5864]">
+            Ahmedabad living guides are being updated. Check back soon!
+          </div>
+        ) : (
+          <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {articles.slice(0, 3).map((art) => (
+              <Link
+                key={art.id}
+                href={`/guides/${art.slug}`}
+                className="flex flex-col rounded-xl border border-[#E7E0D7] bg-white p-5 transition-all hover:border-[#40243B]/40 hover:shadow-[var(--shadow-sm)]"
+              >
+                <div className="flex items-center gap-2 text-xs font-medium text-[#AE432E]">
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span className="uppercase">{art.category}</span>
+                  <span className="text-[#6A5864]">· {art.readingTimeMins} min read</span>
+                </div>
+                <h3 className="mt-2.5 text-base font-semibold text-[#40243B] line-clamp-2">
+                  {art.title}
+                </h3>
+                <p className="mt-2 text-sm text-[#6A5864] line-clamp-3">
+                  {art.excerpt}
+                </p>
+                <span className="mt-auto pt-4 text-xs font-semibold text-[#AE432E]">
+                  Read guide →
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

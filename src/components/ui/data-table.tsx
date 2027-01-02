@@ -78,7 +78,8 @@ export function DataTable<T extends { id: string }>({
   }, [data, query, searchKeys, statusFilter, statusVal, sortKey, sortDir, columns]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   function toggleSort(key: string) {
     if (sortKey === key) {
@@ -149,7 +150,7 @@ export function DataTable<T extends { id: string }>({
 
         <div className="flex flex-wrap items-center gap-2">
           {bulkActions && selected.length > 0 && (
-            <div className="flex items-center gap-1.5 rounded-lg bg-[#DCE78A]/40 px-2.5 py-1">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-[#DCE78A]/40 px-2.5 py-1">
               <span className="text-xs font-semibold text-[#40243B]">
                 {selected.length} selected:
               </span>
@@ -274,12 +275,37 @@ export function DataTable<T extends { id: string }>({
           paged.map((row) => (
             <div
               key={row.id}
-              className="rounded-xl border border-[#E7E0D7] bg-white p-4 space-y-2 text-xs"
+              className="rounded-xl border border-[#E7E0D7] bg-white p-4 space-y-2.5 text-xs"
             >
+              {bulkActions && (
+                <label className="flex items-center gap-2 border-b border-[#E7E0D7] pb-2 text-[11px] font-semibold text-[#40243B] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    aria-label={`Select row ${row.id}`}
+                    checked={selected.includes(row.id)}
+                    onChange={(e) => {
+                      setSelected((prev) =>
+                        e.target.checked
+                          ? [...prev, row.id]
+                          : prev.filter((x) => x !== row.id)
+                      );
+                    }}
+                    className="h-4 w-4 accent-[#40243B]"
+                  />
+                  <span>Select</span>
+                </label>
+              )}
               {columns.map((col) => (
-                <div key={col.key} className="flex items-start justify-between gap-2">
-                  <span className="font-semibold text-[#6A5864]">{col.header}:</span>
-                  <div className="text-right">{col.render(row)}</div>
+                <div
+                  key={col.key}
+                  className="flex items-start justify-between gap-3"
+                >
+                  <span className="shrink-0 font-semibold text-[#6A5864]">
+                    {col.header}:
+                  </span>
+                  <div className="min-w-0 flex flex-wrap justify-end text-right break-words">
+                    {col.render(row)}
+                  </div>
                 </div>
               ))}
             </div>
@@ -291,16 +317,16 @@ export function DataTable<T extends { id: string }>({
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-xs text-[#6A5864]">
           <span>
-            Showing {(page - 1) * pageSize + 1}–
-            {Math.min(page * pageSize, filtered.length)} of {filtered.length}
+            Showing {(safePage - 1) * pageSize + 1}–
+            {Math.min(safePage * pageSize, filtered.length)} of {filtered.length}
           </span>
           <div className="flex gap-1">
             <Button
               type="button"
               size="sm"
               variant="outline"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
               Prev
             </Button>
@@ -308,8 +334,8 @@ export function DataTable<T extends { id: string }>({
               type="button"
               size="sm"
               variant="outline"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             >
               Next
             </Button>

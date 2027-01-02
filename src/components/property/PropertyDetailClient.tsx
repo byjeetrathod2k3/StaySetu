@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useCompare } from "@/components/providers/CompareProvider";
+import { BRAND_CONFIG } from "@/config/brand";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 
@@ -51,7 +52,12 @@ export function PropertyContactBox({
   const [reportReason, setReportReason] = useState("Incorrect rent or availability");
   const [reportDetails, setReportDetails] = useState("");
   const [reportSent, setReportSent] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  const shareUrl = propertySlug
+    ? `${BRAND_CONFIG.siteUrl}/property/${propertySlug}`
+    : BRAND_CONFIG.siteUrl;
 
   async function handleInquiry(e: React.FormEvent) {
     e.preventDefault();
@@ -84,23 +90,31 @@ export function PropertyContactBox({
 
   async function handleReport(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/reports", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        targetType: "property",
-        targetId: propertyId,
-        reason: reportReason,
-        details: reportDetails,
-      }),
-    });
-    if (res.ok) {
-      setReportSent(true);
-      setTimeout(() => {
-        setReportOpen(false);
-        setReportSent(false);
-        setReportDetails("");
-      }, 1800);
+    setReportError(null);
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetType: "property",
+          targetId: propertyId,
+          reason: reportReason,
+          details: reportDetails,
+        }),
+      });
+      if (res.ok) {
+        setReportSent(true);
+        setTimeout(() => {
+          setReportOpen(false);
+          setReportSent(false);
+          setReportDetails("");
+        }, 1800);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setReportError(data.error || "Could not submit report. Please try again.");
+      }
+    } catch {
+      setReportError("Network error while submitting report.");
     }
   }
 
@@ -152,7 +166,7 @@ export function PropertyContactBox({
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <a
           href={`https://wa.me/?text=${encodeURIComponent(
-            `Check out "${propertyTitle}" on StaySetu (Zero Brokerage): ${typeof window !== "undefined" ? window.location.href : ""}`
+            `Check out "${propertyTitle}" on StaySetu (Zero Brokerage): ${shareUrl}`
           )}`}
           target="_blank"
           rel="noopener noreferrer"
@@ -204,7 +218,10 @@ export function PropertyContactBox({
       )}
 
       {/* Inquiry / Visit Request Form */}
-      <div className="rounded-xl border border-[#e7e5e4] bg-white p-5">
+      <div
+        id="property-inquiry-form"
+        className="rounded-xl border border-[#E7E0D7] bg-white p-5 scroll-mt-24"
+      >
         <h3 className="text-base font-bold text-[#1c1917]">
           Request a Visit or Message Owner
         </h3>
@@ -281,16 +298,23 @@ export function PropertyContactBox({
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="report-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setReportOpen(false)}
         >
-          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-lg">
+          <div
+            className="w-full max-w-md rounded-xl bg-white p-5 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-[#e7e5e4] pb-3">
-              <h4 className="font-bold text-[#1c1917]">Report Listing</h4>
+              <h4 id="report-modal-title" className="font-bold text-[#1c1917]">
+                Report Listing
+              </h4>
               <button
                 type="button"
                 aria-label="Close"
                 onClick={() => setReportOpen(false)}
-                className="text-[#78716c]"
+                className="rounded-lg p-1.5 text-[#78716c] hover:bg-[#FAF4E8]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -317,6 +341,11 @@ export function PropertyContactBox({
                   value={reportDetails}
                   onChange={(e) => setReportDetails(e.target.value)}
                 />
+                {reportError && (
+                  <p className="text-xs font-medium text-red-600">
+                    {reportError}
+                  </p>
+                )}
                 <Button type="submit" variant="danger" className="w-full">
                   Submit Report
                 </Button>
@@ -325,6 +354,41 @@ export function PropertyContactBox({
           </div>
         </div>
       )}
+
+      {/* Sticky Mobile Bottom CTA Bar */}
+      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-[#E7E0D7] bg-white/95 px-4 py-2.5 shadow-lg backdrop-blur-md lg:hidden">
+        {contactConsent && publicContactPhone ? (
+          <a
+            href={`tel:${publicContactPhone}`}
+            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#40243B] px-3 text-xs font-semibold text-white"
+          >
+            <Phone className="h-3.5 w-3.5" />
+            Call Owner
+          </a>
+        ) : null}
+        {contactConsent && (publicWhatsappNumber || publicContactPhone) ? (
+          <a
+            href={`https://wa.me/${(publicWhatsappNumber || publicContactPhone || "").replace(/\D/g, "")}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#126859] px-3 text-xs font-semibold text-white"
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            WhatsApp
+          </a>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => {
+            document
+              .getElementById("property-inquiry-form")
+              ?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }}
+          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#40243B] bg-[#FFFAF1] px-3 text-xs font-semibold text-[#40243B] cursor-pointer"
+        >
+          Request Visit
+        </button>
+      </div>
     </div>
   );
 }

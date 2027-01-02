@@ -63,6 +63,7 @@ export default async function MapSearchPage({
       total={result.total}
       page={result.page}
       totalPages={result.totalPages}
+      pageSize={40}
       localities={localities.map((l) => ({ slug: l.slug, name: l.name }))}
       initialFilters={{
         q: str("q"),

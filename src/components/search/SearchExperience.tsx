@@ -32,7 +32,7 @@ import { Select } from "@/components/ui/input";
 const LeafletMap = dynamic(() => import("@/components/map/LeafletMap"), {
   ssr: false,
   loading: () => (
-    <div className="h-[480px] w-full animate-pulse rounded-xl bg-[#ede9e3]" />
+    <div className="h-[380px] w-full animate-pulse rounded-xl bg-[#ede9e3]" />
   ),
 });
 
@@ -50,6 +50,7 @@ interface SearchExperienceProps {
   initialFilters: Record<string, string | undefined>;
   defaultMapView?: boolean;
   basePath?: string;
+  pageSize?: number;
   pageTitle?: string;
   pageSubtitle?: string;
 }
@@ -63,6 +64,7 @@ export function SearchExperience({
   initialFilters,
   defaultMapView = false,
   basePath = "/search",
+  pageSize = 12,
   pageTitle = "Find Accommodation in Ahmedabad",
   pageSubtitle,
 }: SearchExperienceProps) {
@@ -538,7 +540,7 @@ export function SearchExperience({
       <div className="mt-6 flex flex-col gap-6 lg:flex-row">
         {/* Desktop Sidebar Filters */}
         <aside className="hidden w-64 shrink-0 lg:block">
-          <div className="sticky top-20 rounded-xl border border-[#e7e5e4] bg-white p-4">
+          <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-xl border border-[#E7E0D7] bg-white p-4">
             {FilterPanel}
           </div>
         </aside>
@@ -602,11 +604,12 @@ export function SearchExperience({
                   showMap ? "xl:grid-cols-2" : "xl:grid-cols-3"
                 }`}
               >
-                {initialItems.map((prop) => (
+                {initialItems.map((prop, idx) => (
                   <PropertyCard
                     key={prop.id}
                     property={prop}
                     onHover={setHighlightedId}
+                    priority={idx < 3}
                   />
                 ))}
               </div>
@@ -618,7 +621,7 @@ export function SearchExperience({
             page={page}
             totalPages={totalPages}
             totalItems={total}
-            pageSize={12}
+            pageSize={pageSize}
             onPageChange={(nextPage) =>
               navigateWithState(filters, String(nextPage))
             }
@@ -633,8 +636,12 @@ export function SearchExperience({
           aria-modal="true"
           aria-label="Filter accommodations"
           className="fixed inset-0 z-50 flex items-end bg-black/40 lg:hidden"
+          onClick={() => setMobileFiltersOpen(false)}
         >
-          <div className="flex max-h-[85vh] w-full flex-col rounded-t-2xl bg-white">
+          <div
+            className="flex max-h-[85vh] w-full flex-col rounded-t-2xl bg-white"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-[#e7e5e4] px-5 py-3.5">
               <h2 className="text-base font-bold text-[#1c1917]">
                 Filter Accommodations

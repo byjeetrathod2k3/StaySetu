@@ -33,9 +33,11 @@ const GENDER_LABELS: Record<string, string> = {
 export function PropertyCard({
   property,
   onHover,
+  priority = false,
 }: {
   property: PropertyCardDTO;
   onHover?: (id: string | null) => void;
+  priority?: boolean;
 }) {
   const { compareIds, toggleCompare, favoriteIds, toggleFavorite } = useCompare();
   const isCompared = compareIds.includes(property.id);
@@ -64,13 +66,14 @@ export function PropertyCard({
                 ? "object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                 : "object-contain bg-[#FFFAF1]"
             }`}
-            loading="lazy"
+            loading={priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : undefined}
             decoding="async"
           />
         </Link>
 
         {/* Top-left trust & demo badges */}
-        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+        <div className="pointer-events-none absolute left-3 right-24 top-3 flex flex-wrap gap-1.5">
           {property.isDemo && (
             <Badge variant="demo" className="shadow-xs">
               Demo Listing
@@ -100,7 +103,7 @@ export function PropertyCard({
             aria-label={isCompared ? "Remove from compare" : "Add to compare"}
             title={isCompared ? "Remove from compare" : "Compare"}
             className={cn(
-              "flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border bg-white/95 shadow-xs transition-colors cursor-pointer",
+              "flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full border bg-white/95 shadow-xs transition-colors cursor-pointer",
               isCompared
                 ? "border-[#AE432E] text-[#AE432E]"
                 : "border-[#E7E0D7] text-[#6A5864] hover:text-[#40243B]"
@@ -114,7 +117,7 @@ export function PropertyCard({
             aria-label={isSaved ? "Remove from saved" : "Save property"}
             title={isSaved ? "Saved" : "Save property"}
             className={cn(
-              "flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border bg-white/95 shadow-xs transition-colors cursor-pointer",
+              "flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full border bg-white/95 shadow-xs transition-colors cursor-pointer",
               isSaved
                 ? "border-[#AE432E] text-[#AE432E]"
                 : "border-[#E7E0D7] text-[#6A5864] hover:text-[#AE432E]"
@@ -184,7 +187,7 @@ export function PropertyCard({
           ))}
         </div>
 
-        <div className="mt-auto flex items-center justify-between border-t border-[#E7E0D7] pt-3 mt-4 text-xs">
+        <div className="mt-auto flex items-center justify-between border-t border-[#E7E0D7] pt-3 text-xs">
           <span className="inline-flex items-center gap-1 font-medium text-[#126859]">
             <BedDouble className="h-3.5 w-3.5" />
             {property.availableBeds > 0

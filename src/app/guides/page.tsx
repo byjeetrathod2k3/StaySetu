@@ -5,13 +5,19 @@ import { BookOpen } from "lucide-react";
 import { getPublishedArticles } from "@/lib/queries";
 import { BRAND_CONFIG } from "@/config/brand";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "Ahmedabad Accommodation & PG Guides",
   description:
     "Practical local guides on finding PGs, hostels, metro commutes, and deposit safety in Ahmedabad.",
   alternates: { canonical: "/guides" },
+  openGraph: {
+    title: "Ahmedabad Accommodation & PG Guides",
+    description:
+      "Practical local guides on finding PGs, hostels, metro commutes, and deposit safety in Ahmedabad.",
+    url: "/guides",
+  },
 };
 
 export default async function GuidesIndexPage() {
