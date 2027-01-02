@@ -535,6 +535,9 @@ export async function searchProperties(filters: SearchFilters = {}): Promise<{
     items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   } else {
     items.sort((a, b) => {
+      const pa = a.images.length > 0 ? 1 : 0;
+      const pb = b.images.length > 0 ? 1 : 0;
+      if (pb !== pa) return pb - pa;
       const va = a.verificationStatus === "verified" ? 1 : 0;
       const vb = b.verificationStatus === "verified" ? 1 : 0;
       if (vb !== va) return vb - va;

@@ -107,6 +107,34 @@ export default async function PropertyDetailPage({
       prop.minRent > 0
         ? `${formatINR(prop.minRent)} - ${formatINR(prop.maxRent)}`
         : "On request",
+    ...(prop.amenities.length > 0
+      ? {
+          amenityFeature: prop.amenities.map((am) => ({
+            "@type": "LocationFeatureSpecification",
+            name: am.name,
+            value: true,
+          })),
+        }
+      : {}),
+    ...(prop.minRent > 0
+      ? {
+          makesOffer: {
+            "@type": "Offer",
+            priceCurrency: "INR",
+            priceSpecification: {
+              "@type": "PriceSpecification",
+              priceCurrency: "INR",
+              minPrice: prop.minRent,
+              maxPrice: Math.max(prop.minRent, prop.maxRent),
+              unitText: "MONTH",
+            },
+            availability:
+              prop.availableBeds > 0
+                ? "https://schema.org/InStock"
+                : "https://schema.org/OutOfStock",
+          },
+        }
+      : {}),
   };
 
   const breadcrumbJsonLd = {

@@ -133,6 +133,17 @@ export default async function AhmedabadHubPage() {
             </Link>
           ))}
         </div>
+
+        {/* AEO Direct-Answer Strip */}
+        <div className="mt-6 rounded-xl border border-[#E7E0D7] bg-[#FFFAF1] p-4 text-xs leading-relaxed text-[#40243B]">
+          <strong>Quick Answer:</strong> Paying Guest (PG) rent in Ahmedabad starts
+          around <strong>₹4,500–₹7,500/month</strong> for triple-sharing Non-AC rooms in
+          Chandkheda, Maninagar, and Naranpura, and{" "}
+          <strong>₹8,000–₹17,000/month</strong> for AC single/double sharing in
+          Navrangpura, Satellite, and Prahlad Nagar. StaySetu lists{" "}
+          <strong>{props.total}+</strong> direct-owner accommodations with{" "}
+          <strong>0% brokerage</strong>.
+        </div>
       </header>
 
       {/* Featured Inventory */}
@@ -146,9 +157,73 @@ export default async function AhmedabadHubPage() {
           </Link>
         </div>
         <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {props.items.map((p) => (
-            <PropertyCard key={p.id} property={p} />
+          {props.items.map((p, idx) => (
+            <PropertyCard key={p.id} property={p} priority={idx < 3} />
           ))}
+        </div>
+      </section>
+
+      {/* Ahmedabad Locality Rent Comparison Table (Featured Snippet / AEO Target) */}
+      <section className="rounded-2xl border border-[#E7E0D7] bg-white p-5 sm:p-6">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+          <div>
+            <h2 className="text-lg font-bold text-[#40243B] sm:text-xl">
+              Ahmedabad PG Rent Comparison by Locality
+            </h2>
+            <p className="mt-1 text-xs text-[#6A5864]">
+              Monthly per-bed rent bands across popular Ahmedabad student and IT neighbourhoods.
+            </p>
+          </div>
+          <Link
+            href="/tools"
+            className="text-xs font-semibold text-[#AE432E] hover:underline"
+          >
+            Calculate monthly budget →
+          </Link>
+        </div>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-[#E7E0D7] bg-[#FFFAF1] text-[11px] font-semibold uppercase tracking-wider text-[#6A5864]">
+              <tr>
+                <th className="px-3 py-2.5">Locality</th>
+                <th className="px-3 py-2.5">Starting Rent</th>
+                <th className="px-3 py-2.5">Typical Range</th>
+                <th className="px-3 py-2.5">Highlights</th>
+                <th className="px-3 py-2.5 text-right">Listings</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E7E0D7]">
+              {localities
+                .filter((l) => l.isPopular)
+                .slice(0, 10)
+                .map((l) => (
+                  <tr key={l.id} className="hover:bg-[#FFFAF1]/60">
+                    <td className="px-3 py-2.5 font-semibold text-[#40243B]">
+                      {l.name}
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-[#126859]">
+                      {l.avgRentMin ? `${formatINR(l.avgRentMin)}/mo` : "₹5,000/mo"}
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-[#6A5864]">
+                      {l.avgRentMin && l.avgRentMax
+                        ? `${formatINR(l.avgRentMin)}–${formatINR(l.avgRentMax)}`
+                        : "₹5,000–₹12,000"}
+                    </td>
+                    <td className="px-3 py-2.5 text-[#6A5864] max-w-xs truncate">
+                      {l.description || `PGs and hostels in ${l.name}`}
+                    </td>
+                    <td className="px-3 py-2.5 text-right">
+                      <Link
+                        href={`/ahmedabad/pg/${l.slug}`}
+                        className="font-semibold text-[#AE432E] hover:underline"
+                      >
+                        View PGs →
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
         </div>
       </section>
 
