@@ -142,13 +142,13 @@ export function inferGenderPolicy(
   rawGender: string,
   rawType: string,
   title: string
-): "boys" | "girls" | "co_ed" {
+): "boys" | "girls" | "unisex" {
   const combined = `${rawGender} ${rawType} ${title}`.toLowerCase();
   const hasGirls = /\b(girl|girls|women|woman|female|ladies|kanya)\b/.test(combined);
   const hasBoys = /\b(boy|boys|men|man|male|gents)\b/.test(combined);
   if (hasGirls && !hasBoys) return "girls";
   if (hasBoys && !hasGirls) return "boys";
-  return "co_ed";
+  return "unisex";
 }
 
 export function toSlug(input: string): string {
@@ -244,6 +244,53 @@ export function normalizeMappedRow(
   const description = cleanCellString(getMapped("description")) || null;
   const availableFrom = normalizeExcelDate(getMapped("availableFrom"));
 
+  const rawLat = getMapped("lat");
+  const rawLng = getMapped("lng");
+  const parsedLat = rawLat !== undefined && rawLat !== null && String(rawLat).trim() !== "" ? Number(rawLat) : NaN;
+  const parsedLng = rawLng !== undefined && rawLng !== null && String(rawLng).trim() !== "" ? Number(rawLng) : NaN;
+  const validCoords =
+    Number.isFinite(parsedLat) &&
+    Number.isFinite(parsedLng) &&
+    parsedLat !== 0 &&
+    parsedLng !== 0 &&
+    parsedLat >= -90 &&
+    parsedLat <= 90 &&
+    parsedLng >= -180 &&
+    parsedLng <= 180;
+
+  const amenitiesRaw = cleanCellString(getMapped("amenities"));
+  const amenities = amenitiesRaw
+    ? amenitiesRaw
+        .split(/[,;|]+/)
+        .map((a) => a.trim())
+        .filter(Boolean)
+        .slice(0, 20)
+    : [];
+
+  const roomType = cleanCellString(getMapped("roomType")) || null;
+
+  const imagesRaw = cleanCellString(getMapped("images"));
+  const images = imagesRaw
+    ? imagesRaw
+        .split(/[\s,;|\n]+/)
+        .map((u) => u.trim())
+        .filter((u) => u.startsWith("https://") || u.startsWith("/uploads/"))
+        .slice(0, 10)
+    : [];
+
+  // Preserve any unmapped / unknown columns in customMetadata so nothing is silently discarded
+  const mappedHeaders = new Set(
+    Object.entries(mapping)
+      .filter(([, field]) => Boolean(field))
+      .map(([header]) => header)
+  );
+  const customMetadata: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(raw)) {
+    if (!mappedHeaders.has(key) && val !== null && val !== undefined && String(val).trim() !== "") {
+      customMetadata[key] = typeof val === "string" ? cleanCellString(val) : val;
+    }
+  }
+
   const title = normalizeTitleCase(titleRaw);
   const slugBase = toSlug(title) || `lead-${rowNumber}`;
 
@@ -272,6 +319,12 @@ export function normalizeMappedRow(
       externalId,
       description,
       availableFrom,
+      lat: validCoords ? parsedLat : null,
+      lng: validCoords ? parsedLng : null,
+      amenities,
+      roomType,
+      images,
+      customMetadata,
     },
   };
 }

@@ -20,7 +20,12 @@ export type DbLeadFieldKey =
   | "leadSource"
   | "externalId"
   | "description"
-  | "availableFrom";
+  | "availableFrom"
+  | "amenities"
+  | "roomType"
+  | "lat"
+  | "lng"
+  | "images";
 
 export interface DbLeadFieldSpec {
   key: DbLeadFieldKey;
@@ -190,6 +195,41 @@ export const DB_LEAD_FIELDS: DbLeadFieldSpec[] = [
     dataType: "date",
     aliases: ["available from", "date", "created date", "lead date", "timestamp", "updated date"],
   },
+  {
+    key: "amenities",
+    label: "Facilities / Amenities",
+    required: false,
+    dataType: "text",
+    aliases: ["amenities", "facilities", "features", "services", "inclusions"],
+  },
+  {
+    key: "roomType",
+    label: "Room Type / Sharing",
+    required: false,
+    dataType: "text",
+    aliases: ["room type", "sharing", "occupancy", "room configuration", "sharing type"],
+  },
+  {
+    key: "lat",
+    label: "Latitude",
+    required: false,
+    dataType: "number",
+    aliases: ["lat", "latitude", "geo lat"],
+  },
+  {
+    key: "lng",
+    label: "Longitude",
+    required: false,
+    dataType: "number",
+    aliases: ["lng", "lon", "long", "longitude", "geo lng"],
+  },
+  {
+    key: "images",
+    label: "Authorized Image URLs",
+    required: false,
+    dataType: "text",
+    aliases: ["images", "image", "photo", "photos", "image url", "photo url", "pictures"],
+  },
 ];
 
 export type ColumnMapping = Record<string, DbLeadFieldKey | "">;
@@ -229,7 +269,7 @@ export interface NormalizedLeadRecord {
   stateName: string | null;
   pinCode: string;
   propertyType: "pg" | "hostel" | "flat" | "room";
-  genderPolicy: "boys" | "girls" | "co_ed";
+  genderPolicy: "boys" | "girls" | "unisex";
   minRent: number;
   maxRent: number;
   securityDeposit: number;
@@ -239,6 +279,12 @@ export interface NormalizedLeadRecord {
   externalId: string | null;
   description: string | null;
   availableFrom: Date | null;
+  lat: number | null;
+  lng: number | null;
+  amenities: string[];
+  roomType: string | null;
+  images: string[];
+  customMetadata: Record<string, unknown>;
 }
 
 export interface RowValidationError {

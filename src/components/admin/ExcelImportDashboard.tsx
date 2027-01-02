@@ -724,6 +724,7 @@ export function ExcelImportDashboard() {
                   <th className="px-3 py-2 font-semibold">Status</th>
                   <th className="px-3 py-2 font-semibold">Date</th>
                   <th className="px-3 py-2 font-semibold">Errors</th>
+                  <th className="px-3 py-2 font-semibold text-right">Rollback</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E7E0D7]">
@@ -764,6 +765,35 @@ export function ExcelImportDashboard() {
                           <Download className="h-3 w-3" />
                           CSV
                         </a>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      {item.status !== "rolled_back" && item.importedRows > 0 ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (
+                              !confirm(
+                                `Roll back "${item.filename}"? This deletes ${item.importedRows} imported property record(s).`
+                              )
+                            ) {
+                              return;
+                            }
+                            const res = await fetch(
+                              `/api/admin/imports?id=${encodeURIComponent(item.id)}`,
+                              { method: "DELETE" }
+                            );
+                            if (res.ok) {
+                              await loadDashboardData();
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded border border-red-200 px-2 py-0.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Rollback
+                        </button>
                       ) : (
                         "—"
                       )}

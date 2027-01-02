@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AdminGovernancePanel } from "@/components/admin/AdminGovernancePanel";
+import { DataSourcesPanel } from "@/components/admin/DataSourcesPanel";
 import { ExcelImportDashboard } from "@/components/admin/ExcelImportDashboard";
 import { OwnerOutreachPanel } from "@/components/admin/OwnerOutreachPanel";
 import { SeoGrowthSuite } from "@/components/admin/seo/SeoGrowthSuite";
@@ -151,6 +152,7 @@ type AdminSection =
   | "reports"
   | "inquiries"
   | "imports"
+  | "sources"
   | "seo"
   | "ads"
   | "governance"
@@ -692,6 +694,7 @@ export function AdminPortalClient({
     { id: "reports", label: "Reports & Complaints", icon: Flag },
     { id: "inquiries", label: "Inquiries", icon: Mail },
     { id: "imports", label: "Data Imports", icon: Upload },
+    { id: "sources", label: "Data Sources & Licensing", icon: ShieldCheck },
     { id: "seo", label: "Content & SEO", icon: FileText },
     { id: "ads", label: "Advertisements", icon: Megaphone },
     { id: "governance", label: "Governance & Privacy", icon: ShieldCheck },
@@ -1918,6 +1921,9 @@ export function AdminPortalClient({
 
           {/* Data Imports */}
           {section === "imports" && <ExcelImportDashboard />}
+
+          {/* Data Sources & Licensing */}
+          {section === "sources" && <DataSourcesPanel />}
 
           {/* Owner Outreach (WhatsApp) */}
           {section === "outreach" && (

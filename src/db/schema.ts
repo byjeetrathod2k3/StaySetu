@@ -118,7 +118,20 @@ export const dataSources = pgTable("data_sources", {
   license: text("license").notNull(),
   attribution: text("attribution"),
   isAuthorized: boolean("is_authorized").notNull().default(true),
+  websiteUrl: text("website_url"),
+  acquisitionMethod: text("acquisition_method").notNull().default("excel_csv"),
+  sourceOwner: text("source_owner"),
+  authorizationStatus: text("authorization_status").notNull().default("pending_review"),
+  commercialUseAllowed: boolean("commercial_use_allowed").notNull().default(false),
+  redistributionAllowed: boolean("redistribution_allowed").notNull().default(false),
+  imageReuseAllowed: boolean("image_reuse_allowed").notNull().default(false),
+  permissionDocUrl: text("permission_doc_url"),
+  permissionExpiresAt: timestamp("permission_expires_at", { withTimezone: true }),
+  verifiedBy: text("verified_by").references(() => users.id, { onDelete: "set null" }),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const properties = pgTable("properties", {
@@ -165,6 +178,8 @@ export const properties = pgTable("properties", {
   leadSource: text("lead_source"),
   stateName: text("state_name"),
   importBatchId: text("import_batch_id"),
+  customMetadataJson: text("custom_metadata_json").default("{}"),
+  quarantineReason: text("quarantine_reason"),
   availableFrom: timestamp("available_from", { withTimezone: true }).defaultNow(),
   totalBeds: integer("total_beds").notNull().default(0),
   availableBeds: integer("available_beds").notNull().default(0),
@@ -476,6 +491,26 @@ export const importRowErrors = pgTable("import_row_errors", {
   errorCode: text("error_code").notNull(),
   errorMessage: text("error_message").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const propertySourceRecords = pgTable("property_source_records", {
+  id: text("id").primaryKey(),
+  propertyId: text("property_id")
+    .notNull()
+    .references(() => properties.id, { onDelete: "cascade" }),
+  sourceId: text("source_id").references(() => dataSources.id, {
+    onDelete: "set null",
+  }),
+  importBatchId: text("import_batch_id").references(() => dataImports.id, {
+    onDelete: "set null",
+  }),
+  externalId: text("external_id"),
+  rawMetadataJson: text("raw_metadata_json").notNull().default("{}"),
+  imageRightsStatus: text("image_rights_status").notNull().default("pending_review"),
+  duplicateStatus: text("duplicate_status").notNull().default("unique"),
+  quarantineReason: text("quarantine_reason"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const schemaMigrationRuns = pgTable("schema_migration_runs", {

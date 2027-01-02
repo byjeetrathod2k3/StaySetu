@@ -11,6 +11,7 @@ import {
 import {
   executeLeadImport,
   previewLeadImport,
+  rollbackImportBatch,
 } from "@/lib/excel-import/importer";
 import {
   DB_LEAD_FIELDS,
@@ -41,6 +42,7 @@ const jsonActionSchema = z.object({
   csvText: z.string().optional(),
   filename: z.string().trim().min(1).max(200).optional(),
   sheetName: z.string().trim().max(120).optional(),
+  sourceId: z.string().trim().max(120).optional(),
   sourceName: z.string().trim().min(2).max(120).default("Admin Excel/CSV Import"),
   license: z.string().trim().max(120).optional(),
   mode: z.enum(["insert_only", "update_existing", "insert_or_update"]).default("insert_only"),
@@ -145,6 +147,7 @@ export async function POST(request: NextRequest) {
         modeRaw === "update_existing" || modeRaw === "insert_or_update"
           ? modeRaw
           : "insert_only";
+      const sourceId = formData.get("sourceId") ? String(formData.get("sourceId")) : undefined;
       const sourceName = String(formData.get("sourceName") || "Admin Excel/CSV Import");
       const license = String(formData.get("license") || "Admin-Authorized Import");
 
@@ -191,6 +194,7 @@ export async function POST(request: NextRequest) {
         const result = await executeLeadImport(db, {
           filename: parsed.filename,
           sheetName: parsed.activeSheet,
+          sourceId,
           sourceName,
           license,
           uploadedBy: user.id,
@@ -211,7 +215,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid import payload." }, { status: 400 });
     }
 
-    const { action, csvText, filename, sheetName, sourceName, license, mode, mapping, rows } =
+    const { action, csvText, filename, sheetName, sourceId, sourceName, license, mode, mapping, rows } =
       parsedBody.data;
 
     let targetRows = rows;
@@ -242,6 +246,7 @@ export async function POST(request: NextRequest) {
     const result = await executeLeadImport(db, {
       filename: targetFilename,
       sheetName,
+      sourceId,
       sourceName,
       license,
       uploadedBy: user.id,
@@ -256,5 +261,28 @@ export async function POST(request: NextRequest) {
         ? err.message
         : "Import processing failed.";
     return NextResponse.json({ error: safeMsg }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!hasPermission(user.roles, "admin:imports")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  try {
+    const importId = request.nextUrl.searchParams.get("id")?.trim() || "";
+    if (!importId) {
+      return NextResponse.json({ error: "Missing import batch id" }, { status: 400 });
+    }
+    const db = await getDb();
+    const res = await rollbackImportBatch(db, importId, user.id);
+    return NextResponse.json({ ok: true, ...res });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Unknown error";
+    return NextResponse.json({ error: `Rollback failed: ${detail}` }, { status: 500 });
   }
 }

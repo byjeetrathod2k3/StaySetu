@@ -3,6 +3,10 @@ import type { DbInstance } from "@/db";
 import * as schema from "@/db/schema";
 import { newId } from "@/lib/crypto";
 import { introspectImportSchema } from "@/lib/db-introspect";
+import {
+  ensureDataLicensingSchema,
+  evaluateSourceAuthorization,
+} from "@/lib/data-sources/manager";
 import { normalizeMappedRow, toSlug } from "./normalizer";
 import type {
   ColumnMapping,
@@ -276,6 +280,7 @@ export async function previewLeadImport(
 export interface ExecuteImportOptions {
   filename: string;
   sheetName?: string;
+  sourceId?: string;
   sourceName: string;
   license?: string;
   uploadedBy: string;
@@ -288,12 +293,15 @@ export interface ExecuteImportOptions {
 
 export interface ExecuteImportResult {
   importId: string;
+  sourceId: string;
   status: "completed" | "partial" | "failed";
   totalRows: number;
   importedRows: number;
   updatedRows: number;
   skippedRows: number;
   failedRows: number;
+  quarantinedRows: number;
+  quarantineReason: string | null;
   migrationStatus: string;
   errors: RowValidationError[];
 }
@@ -309,18 +317,30 @@ export async function executeLeadImport(
     );
   }
 
+  await ensureDataLicensingSchema(db);
+
   const batchSize = Math.min(Math.max(options.batchSize ?? 50, 10), 250);
   const importId = options.existingImportId || newId("imp");
-  const sourceId = newId("src");
+  let sourceId = options.sourceId?.trim() || "";
 
-  await db.insert(schema.dataSources).values({
-    id: sourceId,
-    name: options.sourceName,
-    sourceType: "excel_import",
-    license: options.license || "Admin-Authorized Import",
-    attribution: `Imported ${options.filename} (${options.mode})`,
-    isAuthorized: true,
-  });
+  if (!sourceId) {
+    sourceId = newId("src");
+    await db.insert(schema.dataSources).values({
+      id: sourceId,
+      name: options.sourceName,
+      sourceType: "excel_import",
+      license: options.license || "Admin-Authorized Import",
+      attribution: `Imported ${options.filename} (${options.mode})`,
+      isAuthorized: true,
+      acquisitionMethod: "excel_csv",
+      authorizationStatus: "approved",
+      commercialUseAllowed: true,
+      redistributionAllowed: false,
+      imageReuseAllowed: true,
+    });
+  }
+
+  const authCheck = await evaluateSourceAuthorization(db, sourceId);
 
   await db
     .insert(schema.dataImports)
@@ -357,6 +377,7 @@ export async function executeLeadImport(
   let updatedRows = 0;
   let skippedRows = 0;
   let failedRows = 0;
+  let quarantinedRows = 0;
   const allErrors: RowValidationError[] = [];
 
   const seenPhones = new Set<string>();
@@ -480,6 +501,12 @@ export async function executeLeadImport(
 
           const uniqueSlug = `${rec.slug}-${newId("p").slice(-6)}`;
           const newPropId = newId("prop");
+          const allowImages = authCheck.allowedToPublish && authCheck.imageReuseAllowed;
+          const safeImages = allowImages ? rec.images : [];
+          const propStatus = authCheck.allowedToPublish ? "pending_review" : "draft";
+          if (!authCheck.allowedToPublish) {
+            quarantinedRows++;
+          }
 
           await tx.insert(schema.properties).values({
             id: newPropId,
@@ -491,19 +518,20 @@ export async function executeLeadImport(
             title: rec.title,
             description:
               rec.description ||
-              `${rec.title} in ${matchedLoc.name}. Imported via StaySetu Admin Excel Lead Importer.`,
+              `${rec.title} in ${matchedLoc.name}. Imported via StaySetu Admin Data Importer.`,
             propertyType: rec.propertyType,
             genderPolicy: rec.genderPolicy,
             listingBy: "owner",
             addressLine: rec.addressLine,
             pinCode: rec.pinCode,
-            lat: matchedLoc.lat,
-            lng: matchedLoc.lng,
+            lat: rec.lat ?? matchedLoc.lat,
+            lng: rec.lng ?? matchedLoc.lng,
             minRent: rec.minRent,
             maxRent: rec.maxRent,
             securityDeposit: rec.securityDeposit,
             foodIncluded: rec.propertyType === "pg",
             furnishedStatus: "fully_furnished",
+            images: JSON.stringify(safeImages),
             contactConsent: Boolean(rec.contactPhone || rec.contactEmail),
             contactPhone: rec.contactPhone,
             contactEmail: rec.contactEmail,
@@ -512,12 +540,31 @@ export async function executeLeadImport(
             leadSource: rec.leadSource,
             stateName: rec.stateName,
             importBatchId: importId,
+            customMetadataJson: JSON.stringify(rec.customMetadata),
+            quarantineReason: authCheck.quarantineReason,
             availableFrom: rec.availableFrom ?? new Date(),
             totalBeds: rec.totalBeds,
             availableBeds: rec.availableBeds,
-            status: "pending_review",
+            status: propStatus,
             verificationStatus: "unverified",
             isDemo: false,
+          });
+
+          await tx.insert(schema.propertySourceRecords).values({
+            id: newId("psr"),
+            propertyId: newPropId,
+            sourceId,
+            importBatchId: importId,
+            externalId: rec.externalId,
+            rawMetadataJson: JSON.stringify(rec.customMetadata),
+            imageRightsStatus:
+              rec.images.length === 0
+                ? "none"
+                : allowImages
+                  ? "approved"
+                  : "held_for_review",
+            duplicateStatus: "unique",
+            quarantineReason: authCheck.quarantineReason,
           });
 
           const snap: ExistingPropertySnapshot = {
@@ -588,13 +635,56 @@ export async function executeLeadImport(
 
   return {
     importId,
+    sourceId,
     status: finalStatus,
     totalRows: options.rows.length,
     importedRows,
     updatedRows,
     skippedRows,
     failedRows,
+    quarantinedRows,
+    quarantineReason: authCheck.quarantineReason,
     migrationStatus: schemaReport.compatible ? "verified" : "warning",
     errors: allErrors,
   };
+}
+
+export async function rollbackImportBatch(
+  db: DbInstance,
+  importId: string,
+  actorId: string
+): Promise<{ deletedCount: number }> {
+  let deletedCount = 0;
+  await db.transaction(async (tx) => {
+    const targetProps = await tx
+      .select({ id: schema.properties.id })
+      .from(schema.properties)
+      .where(eq(schema.properties.importBatchId, importId));
+
+    deletedCount = targetProps.length;
+    if (deletedCount > 0) {
+      await tx
+        .delete(schema.properties)
+        .where(eq(schema.properties.importBatchId, importId));
+    }
+
+    await tx
+      .update(schema.dataImports)
+      .set({
+        status: "rolled_back",
+        errorSummary: `Rolled back ${deletedCount} imported property record(s).`,
+      })
+      .where(eq(schema.dataImports.id, importId));
+
+    await tx.insert(schema.auditLogs).values({
+      id: newId("aud"),
+      actorId,
+      actorRole: "admin",
+      action: "admin.import_batch_rollback",
+      entityType: "data_import",
+      entityId: importId,
+      details: JSON.stringify({ deletedCount }),
+    });
+  });
+  return { deletedCount };
 }

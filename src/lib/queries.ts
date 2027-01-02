@@ -165,6 +165,8 @@ function mapSupabaseProperty(r: Record<string, unknown>): PropRow {
     leadSource: (r.lead_source as string | null) ?? null,
     stateName: (r.state_name as string | null) ?? null,
     importBatchId: (r.import_batch_id as string | null) ?? null,
+    customMetadataJson: (r.custom_metadata_json as string | null) ?? "{}",
+    quarantineReason: (r.quarantine_reason as string | null) ?? null,
     availableFrom: r.available_from ? new Date(String(r.available_from)) : null,
     totalBeds: Number(r.total_beds ?? 0),
     availableBeds: Number(r.available_beds ?? 0),
